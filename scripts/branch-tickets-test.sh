@@ -7,6 +7,9 @@ set -u
 cd "$(dirname "$0")/.."
 SRC="$PWD/scripts/branch_tickets.py"
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+# Windows（Git Bash）：--brief 的路徑走 stdin、不經參數轉換，Windows 上的 Python 開不了 /tmp/… 這種寫法。
+# 真的簡報餵的是 git worktree list 的路徑（Windows 上本來就是 C:/…），沙盒也換成這種寫法（模板內補的）
+command -v cygpath >/dev/null 2>&1 && TMP=$(cygpath -m "$TMP")
 # 沙盒不吃外面的 git 環境：從 git hook 裡跑時 GIT_DIR 會指向真的 repo；使用者自己的 git 設定也不帶進來
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1

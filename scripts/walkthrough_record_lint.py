@@ -31,6 +31,12 @@ import re
 import subprocess
 import sys
 
+# Windows：Python 的預設編碼是系統碼頁（例：cp950），讀 git 的 UTF-8 輸出會炸、印中文也會變亂碼。
+# 輸出一律用 UTF-8；git 的輸出也指定用 UTF-8 解（模板內補的，Windows 實測）。
+for _s in (sys.stdout, sys.stderr):
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8")
+
 ZERO = "0" * 40
 W_TOKEN = re.compile(r"(?<![A-Za-z0-9])W\d+(?!\d)")
 EVIDENCE = re.compile(r"^走查（(?:真人眼看|HTTP ?腳本|HTML ?檢查)）")
@@ -92,7 +98,7 @@ def pop_since(args):
 
 def git(*args):
     # core.quotePath=false 不能省：預設會把中文檔名跳脫成 \346… 加引號，一張票都對不到、整條靜靜放行
-    r = subprocess.run(["git", "-c", "core.quotePath=false", *args], capture_output=True, text=True)
+    r = subprocess.run(["git", "-c", "core.quotePath=false", *args], capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         raise RuntimeError(r.stderr.strip() or f"git {' '.join(args)} 失敗")
     return r.stdout

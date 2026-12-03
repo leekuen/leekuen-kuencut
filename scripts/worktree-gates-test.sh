@@ -57,6 +57,12 @@ G=ticket-gate-hook.sh
 expect 2 $G "$R/server/a.py" "主目錄：全站沒有開著的票 → 擋"
 expect 2 $G "$R/web/src/a.ts" "主目錄：設定寫成「web/」（帶斜線）也認得 → 擋"
 expect 0 $G "$R/docs/a.md" "主目錄：docs 不在閘門範圍 → 放行"
+# Windows（Git Bash）：Claude Code 給的是 C:\… 反斜線路徑。閘門曾因寫法跟 ROOT 不同而一律放行（模板內補的）
+if command -v cygpath >/dev/null 2>&1; then
+  expect 2 $G "$(cygpath -w "$R/server/a.py")" "Windows 反斜線路徑（主目錄）→ 一樣擋"
+  expect 2 $G "$(cygpath -w "$WT/ZZ-3/web/a.tsx")" "Windows 反斜線路徑（工作區、找不到票）→ 一樣擋"
+  expect 0 $G "$(cygpath -w "$R/docs/a.md")" "Windows 反斜線路徑、docs → 放行"
+fi
 expect 0 $G "$R/webhooks/a.py" "主目錄：名字只是開頭相同的目錄（webhooks）不算產品目錄 → 放行"
 expect 0 $G "$TMP/elsewhere/server/a.py" "repo 外的檔案 → 放行"
 expect 0 $G "$WT/ZZ-1/server/a.py" "工作區 ZZ-1：票開發中 → 放行"
@@ -86,6 +92,9 @@ expect 2 $U "$WT/ZZ-1/web/app/x.tsx" "工作區深層的 tsx、沒套 ui-design 
 expect 2 $U "$WT/ZZ-1/server/templates/shop/list.html" "工作區樣板 html、沒套 ui-design → 擋"
 expect 0 $U "$WT/ZZ-1/server/shop/models.py" "工作區非畫面檔 → 放行"
 expect 0 $U "$TMP/elsewhere/web/x.tsx" "repo 外的檔案 → 放行"
+if command -v cygpath >/dev/null 2>&1; then
+  expect 2 $U "$(cygpath -w "$R/server/shop/admin.py")" "Windows 反斜線路徑的畫面檔、沒套 ui-design → 擋"
+fi
 touch "$R/cache/.ui-design-ok.sid-ok"
 expect 0 $U "$WT/ZZ-1/server/shop/admin.py" "工作區畫面檔、已套 ui-design → 放行" sid-ok
 expect 0 $U "$R/server/shop/admin.py" "主目錄畫面檔、已套 ui-design → 放行" sid-ok
@@ -116,6 +125,9 @@ expect 2 $M "$R/cache/demos/a.html" "主目錄的示意圖、還沒看過分類�
 expect 2 $M "$WT/ZZ-1/cache/demos/sub/a.html" "工作區的示意圖、還沒看過分類表 → 擋"
 expect 0 $M "$R/cache/demos/a.png" "示意圖資料夾裡的非 html → 放行"
 expect 0 $M "$R/docs/a.html" "別處的 html → 放行"
+if command -v cygpath >/dev/null 2>&1; then
+  expect 2 $M "$(cygpath -w "$R/cache/demos/a.html")" "Windows 反斜線路徑的示意圖、還沒看過分類表 → 擋"
+fi
 touch "$R/cache/.mockup-text-ok.sid-m"
 expect 0 $M "$R/cache/demos/a.html" "主目錄的示意圖、看過了 → 放行" sid-m
 expect 0 $M "$WT/ZZ-1/cache/demos/a.html" "工作區的示意圖、標記在主目錄 → 放行" sid-m
