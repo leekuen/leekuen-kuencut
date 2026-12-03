@@ -83,3 +83,23 @@ def test_refine_onset_snaps_to_sound_after_silence():
     assert abs(subtitles.refine_onset(env, 1.2) - 1.0) < 1e-9
     continuous = [0.5] * 150  # 連著講話：照原本的時間
     assert subtitles.refine_onset(continuous, 1.2) == 1.2
+
+
+def envelope_with_onsets(*onsets, total=7.0):
+    """安靜的背景，每個開口之後出聲 0.3 秒。"""
+    env = [0.0] * int(total / subtitles.HOP)
+    for t in onsets:
+        for i in range(int(t / subtitles.HOP), int((t + 0.3) / subtitles.HOP)):
+            env[i] = 1.0
+    return env
+
+
+def test_subtitle_on_a_real_onset_is_not_flagged_when_words_are_mistimed():
+    # LK-06 真實口播實測：逐字稿把「每天」標晚了 0.5 秒，但字幕開始那一刻（1.5 秒）真的有開口 → 不算偏
+    words = spoken()
+    words[3] = Word("每天", 2.00, 2.20)
+    env = envelope_with_onsets(0.1, 1.5, 2.0, 4.1, 5.0)
+    assert [i for i in subtitles.check(make_el(), words, env) if i.kind == subtitles.SYNC] == []
+    # 字幕開始那一刻沒有開口（字幕早了 0.3 秒）→ 照樣標出來
+    issues = subtitles.check(make_el(sub2_start=36), words, env)
+    assert [i.id for i in issues if i.kind == subtitles.SYNC] == ["sub-sync:c1:1"]

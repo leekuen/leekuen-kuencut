@@ -28,6 +28,7 @@ class Word:
 Transcriber = Callable[[Path, str], list[Word]]
 
 _model = None
+CACHE_TAG = b"v2"  # 轉逐字稿的做法改了就換，舊的快取不再用
 _model_lock = threading.Lock()
 
 
@@ -90,6 +91,9 @@ def whisper_transcribe(wav: Path, prompt: str = "") -> list[Word]:
     try:
         segments, _info = model.transcribe(
             str(wav), language="zh", word_timestamps=True, initial_prompt=prompt or None,
+            # 不要拿前一段的結果當提示：剪好的口播句句相連、沒有停頓，接著前文猜會整段跳過
+            # （LK-06 用真實口播實測：剪緊的版本 783 字只聽到 120 字；關掉後 800 字）
+            condition_on_previous_text=False,
             vad_filter=True, vad_parameters={"min_silence_duration_ms": 300},
         )
         words = [Word(_to_traditional(w.word), float(w.start), float(w.end)) for seg in segments for w in (seg.words or [])]
@@ -107,7 +111,7 @@ def whisper_transcribe(wav: Path, prompt: str = "") -> list[Word]:
 
 
 def cached_transcribe(wav: Path, prompt: str, cache_dir: Path, transcriber: Transcriber | None = None) -> list[Word]:
-    digest = hashlib.sha256(wav.read_bytes() + prompt.encode("utf-8")).hexdigest()[:24]
+    digest = hashlib.sha256(CACHE_TAG + wav.read_bytes() + prompt.encode("utf-8")).hexdigest()[:24]
     cache = cache_dir / f"transcript-{digest}.json"
     if cache.exists():
         try:
