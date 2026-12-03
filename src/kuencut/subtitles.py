@@ -59,12 +59,14 @@ def apply_word_map(text: str, word_map: dict[str, str]) -> str:
 
 
 def drop_fillers(tokens: list[str]) -> list[bool]:
-    """每個字要不要上字幕（贅字、緊接著重複的詞不上）。"""
+    """每個字要不要上字幕（贅字、緊接著重複兩個字以上的詞不上：就是就是→就是）。
+
+    一個字的重複不算口吃（拜拜、謝謝、看看）。"""
     keep = []
     prev = None
     for t in tokens:
         b = bare(t)
-        ok = bool(b) and b not in FILLERS and b != prev
+        ok = bool(b) and b not in FILLERS and not (b == prev and len(b) >= 2)
         keep.append(ok)
         if b:
             prev = b
