@@ -1,13 +1,13 @@
 ---
 id: LK-06
 title: 多版本與輸出mp4
-status: 待開發        # 待開發 | 開發中 | 完成 | 作廢
+status: 開發中        # 待開發 | 開發中 | 完成 | 作廢
 roles: [創作者]
-owner:
+owner: kuen-win-lk06
 depends: [LK-04, LK-05]
 spec: docs/SPEC.md#3-功能細節
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-04
 ---
 
 ## 目的（要解決什麼問題）
