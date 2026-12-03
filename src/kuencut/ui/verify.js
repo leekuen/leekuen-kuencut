@@ -122,6 +122,7 @@ async function fixIssue(issue, button) {
   vLastFixed = "";
   try {
     renderVerify(await api("/api/verify/fix", { project: vProject.path, issue: issue.id }));
+    $("verify-running").scrollIntoView({ behavior: "smooth", block: "center" }); // 進度訊息在卡片上方，捲過去讓人看到
     vPoll = setTimeout(loadVerify, 1000);
   } catch (err) {
     showError("verify-error", err.message);

@@ -127,6 +127,7 @@ def test_export_reminder_states(media_dir, tmp_path):
     run(proj)
     rem = engine.export_reminder(proj)
     assert rem["remind"] and rem["state"] == "issues" and rem["count"] >= 1
+    assert rem["message"] == "二次驗證找到的 2 個問題、Claude 的 1 點建議還沒處理。"
     el = elf.load(proj / "edit_list.json")
     el.clips[0].subtitles[0].text = "改一下"
     elf.save(el, proj / "edit_list.json")

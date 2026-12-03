@@ -168,6 +168,9 @@ def export_reminder(project: Path, edit_list_name: str = edit_list_fmt.FILENAME)
         return {"remind": True, "state": "stale", "count": len(report.issues),
                 "message": "剪輯在上次驗證之後改過了，上次的驗證結果可能不準。"}
     if report.issues:
+        rule = sum(1 for i in report.issues if i.source != "claude")
+        claude = len(report.issues) - rule
+        parts = ([f"{rule} 個問題"] if rule else []) + ([f"Claude 的 {claude} 點建議"] if claude else [])
         return {"remind": True, "state": "issues", "count": len(report.issues),
-                "message": f"還有 {len(report.issues)} 個驗證問題沒處理。"}
+                "message": f"二次驗證找到的 {'、'.join(parts)}還沒處理。"}
     return {"remind": False, "state": "clean", "count": 0, "message": ""}
