@@ -245,10 +245,15 @@ def rematch(folder: Path) -> None:
     with project_lock(folder):
         data = load(folder)
         # 有台詞的列都要找口播（B-roll 列的台詞是畫外音，一樣要講）
-        lines = {r.row: r.line for r in sheet.rows if r.line.strip()} if sheet else {}
+        lines = sheet_lines(sheet)
         result = matching.match_rows(lines, narration_words(folder, data)) if lines else {}
         data["matches"] = {str(row): [t.to_json() for t in takes] for row, takes in result.items()}
+        data["matched_lines"] = {str(k): v for k, v in lines.items()}  # 對的是哪一版台詞（腳本重新定稿就要重對）
         save(folder, data)
+
+
+def sheet_lines(sheet: script_sheet.ScriptSheet | None) -> dict[int, str]:
+    return {r.row: r.line for r in sheet.rows if r.line.strip()} if sheet else {}
 
 
 def _advance_stage(folder: Path) -> None:
@@ -345,6 +350,10 @@ def state(folder: Path) -> dict:
     except FormatError as exc:
         sheet, sheet_error = None, str(exc)
     data = load(folder)
+    busy = any(it.get("pending") for it in data["items"])  # 匯入還在跑：等它自己對
+    if sheet and data["items"] and not busy and data.get("matched_lines") != {str(k): v for k, v in sheet_lines(sheet).items()}:
+        rematch(folder)  # 匯入之後腳本又改過、重新定稿：照新的台詞重對一次
+        data = load(folder)
     items = []
     for it in data["items"]:
         if it.get("pending"):

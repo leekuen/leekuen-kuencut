@@ -166,3 +166,60 @@ def ask(prompt: str, *, cwd: Path | None = None, runner: Runner | None = None, t
         raise ClaudeError(_not_logged_in())
     first = next((ln for ln in text.splitlines() if ln.strip()), "沒有任何輸出")
     raise ClaudeError(Status(ERROR, f"Claude 沒有回覆成功（{first.strip()[:160]}）", "再送一次；一直這樣就按「重新檢查」。"))
+
+
+def ask_structured(
+    prompt: str,
+    *,
+    schema: dict,
+    system_prompt: str,
+    tools: tuple[str, ...] = (),
+    cwd: Path | None = None,
+    runner: Runner | None = None,
+    timeout: float = 300,
+) -> dict:
+    """送一段話給 Claude，要它照 schema 回一份 JSON（用 Claude Code 的 --json-schema）。
+
+    預設不給任何工具；tools 只放這次真的要用的（例：找參考用 WebSearch、WebFetch），
+    而且只開放這幾個，不給讀寫檔案、執行指令的工具。失敗丟 ClaudeError（附白話狀態）。
+    """
+    exe = find_claude()
+    if not exe:
+        raise ClaudeError(_not_installed())
+    args = [
+        exe, "-p", "--output-format", "json", "--strict-mcp-config",
+        "--system-prompt", system_prompt,
+        "--json-schema", json.dumps(schema, ensure_ascii=False),
+        "--tools", ",".join(tools),
+    ]
+    if tools:
+        args += ["--allowedTools", *tools]
+    try:
+        proc = _run(args, input_text=prompt, timeout=timeout, cwd=cwd, runner=runner)
+    except FileNotFoundError:
+        raise ClaudeError(_not_installed()) from None
+    except subprocess.TimeoutExpired:
+        raise ClaudeError(Status(ERROR, "Claude 太久沒回覆", "再試一次；一直這樣就按「重新檢查」看連線。")) from None
+    out = (proc.stdout or "").strip()
+    try:
+        data = json.loads(out)
+    except json.JSONDecodeError:
+        data = None
+    if isinstance(data, dict) and not data.get("is_error"):
+        structured = data.get("structured_output")
+        if structured is None and isinstance(data.get("result"), str):
+            try:
+                structured = json.loads(data["result"])
+            except json.JSONDecodeError:
+                structured = None
+        if isinstance(structured, dict):
+            return structured
+    text = out + "\n" + (proc.stderr or "")
+    if isinstance(data, dict):
+        text += "\n" + str(data.get("result") or "") + str(data.get("errors") or "")
+    if _looks_like_login_problem(text):
+        raise ClaudeError(_not_logged_in())
+    if isinstance(data, dict) and not data.get("is_error"):
+        raise ClaudeError(Status(ERROR, "Claude 的回覆格式不對，表格沒有更動", "再送一次；一直這樣就換個說法。"))
+    first = next((ln for ln in text.splitlines() if ln.strip()), "沒有任何輸出")
+    raise ClaudeError(Status(ERROR, f"Claude 沒有回覆成功（{first.strip()[:160]}）", "再送一次；一直這樣就按「重新檢查」。"))

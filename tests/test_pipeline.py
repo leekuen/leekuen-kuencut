@@ -159,3 +159,14 @@ def test_reimport_is_skipped(env):
     footage.import_files(proj, [str(shoot / "照片.png")])
     res = footage.import_files(proj, [str(shoot / "照片.png")])
     assert res["added"] == 0 and "已經匯入過" in res["skipped"][0]
+
+
+def test_changed_script_is_matched_again(env):
+    # 匯入之後腳本又改了、重新定稿（LK-02）：齊全檢查照新的台詞重對
+    home, shoot, proj = env
+    footage.import_files(proj, [str(shoot / "口播.mp4")])
+    assert {r["row"]: r["status"] for r in footage.state(proj)["rows"]}[3] == "shot"
+    sheet = script_sheet.load(proj / script_sheet.FILENAME)
+    sheet.rows[2].line = "這句其實完全沒有講過喔"
+    script_sheet.save(sheet, proj / script_sheet.FILENAME)
+    assert {r["row"]: r["status"] for r in footage.state(proj)["rows"]}[3] == "missing"

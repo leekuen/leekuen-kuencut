@@ -13,28 +13,41 @@ import json
 import mimetypes
 import os
 import secrets
+import sys
 import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from kuencut import claude_cli, cutting, footage, jobs, media, projects
+from kuencut import claude_cli, cutting, footage, jobs, media, projects, script_room
 from kuencut.jsonfile import FormatError
 
 UI_DIR = Path(__file__).parent / "ui"
-MAX_BODY = 64 * 1024
+MAX_BODY = 512 * 1024  # 腳本表整張送回來存，要留夠
 MEDIA_DIRS = ("cut", footage.MEDIA_DIR)  # 畫面只拿得到專案裡這兩個資料夾的檔（預覽、試聽片段、工作檔）
-FRIENDLY = (footage.FootageError, cutting.CutError, media.MediaError, FormatError, projects.ProjectError)
+FRIENDLY = (footage.FootageError, cutting.CutError, media.MediaError, FormatError, projects.ProjectError,
+            script_room.ScriptError)
 
 
 class App:
     """服務的狀態：通行碼與設定資料夾（測試可換成暫存資料夾）。"""
 
-    def __init__(self, home: Path | None = None, claude_runner=None):
+    def __init__(self, home: Path | None = None, claude_runner=None, opener=None):
         self.token = secrets.token_urlsafe(24)
         self.home = home
         self.claude_runner = claude_runner
+        self.opener = opener or _open_with_default_app
+
+
+def _open_with_default_app(path: Path) -> None:
+    """用 Windows 預設程式打開檔案（拍攝清單用瀏覽器開）。"""
+    if sys.platform == "win32":
+        os.startfile(str(path))  # noqa: S606
+    else:
+        import webbrowser
+
+        webbrowser.open(path.as_uri())
 
 
 def make_handler(app: App):
@@ -224,6 +237,8 @@ def make_handler(app: App):
                     return self._json(HTTPStatus.OK, {"ok": True})
                 if path.startswith("/api/footage/") or path.startswith("/api/cut/"):
                     return self._project_post(path, body)
+                if path.startswith("/api/script/"):
+                    return self._script(path[len("/api/script/"):], body)
                 if path == "/api/claude/ask":
                     message = str(body.get("message", "")).strip()
                     if not message:
@@ -280,6 +295,29 @@ def make_handler(app: App):
                     return self._error(HTTPStatus.BAD_REQUEST, "送來的修改格式不對")
                 choices = cutting.update_choices(folder, changes, app.home)
                 return self._json(HTTPStatus.OK, {"choices": choices})
+            return self._error(HTTPStatus.NOT_FOUND, "沒有這個功能")
+
+        def _script(self, action: str, body: dict) -> None:
+            folder = script_room.project_folder(str(body.get("project", "")))
+            run = app.claude_runner
+            if action == "state":
+                return self._json(HTTPStatus.OK, script_room.state(folder))
+            if action == "rows":
+                return self._json(HTTPStatus.OK, script_room.save_rows(folder, body.get("rows")))
+            if action == "discuss":
+                return self._json(HTTPStatus.OK, script_room.discuss(folder, str(body.get("message", "")), runner=run))
+            if action == "references":
+                return self._json(HTTPStatus.OK, script_room.find_references(folder, runner=run))
+            if action == "finalize":
+                return self._json(HTTPStatus.OK, script_room.finalize(folder))
+            if action == "export":
+                return self._json(HTTPStatus.OK, script_room.export_checklist(folder))
+            if action == "open-checklist":
+                target = folder / script_room.CHECKLIST_FILE
+                if not target.exists():
+                    return self._error(HTTPStatus.BAD_REQUEST, "還沒匯出拍攝清單")
+                app.opener(target)
+                return self._json(HTTPStatus.OK, {"ok": True})
             return self._error(HTTPStatus.NOT_FOUND, "沒有這個功能")
 
     return Handler

@@ -28,7 +28,7 @@
   const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 
   // ── 分頁籤 ──
-  const TABS = [["tab-footage", "panel-footage"], ["tab-cut", "panel-cut"]];
+  const TABS = [["tab-script", "panel-script"], ["tab-footage", "panel-footage"], ["tab-cut", "panel-cut"]];
   function selectTab(id) {
     for (const [tab, panel] of TABS) {
       const on = tab === id;
@@ -36,8 +36,17 @@
       $(tab).tabIndex = on ? 0 : -1;
       $(panel).hidden = !on;
     }
+    // 腳本頁填滿視窗高度（左右兩欄各自捲動）；素材與剪輯照內容往下長
+    $("view-project").classList.toggle("script-page", id === "tab-script");
     if (id === "tab-cut") loadCut();
-    else loadFootage();
+    else if (id === "tab-footage") loadFootage();
+  }
+
+  // 打開專案時先看哪一頁：還在寫腳本→腳本；素材階段→素材；剪好之後→剪輯
+  function tabForStage(stage) {
+    if (stage === "script") return "tab-script";
+    if (stage === "footage" || stage === "edit") return "tab-footage";
+    return "tab-cut";
   }
   for (const [tab] of TABS) {
     $(tab).addEventListener("click", () => selectTab(tab));
@@ -548,7 +557,7 @@
       for (const id of ["footage-job", "cut-job"]) $(id).hidden = true;
       $("cut-video").removeAttribute("src");
       delete $("cut-video").dataset.key;
-      selectTab("tab-footage");
+      selectTab(tabForStage(p.stage));
     },
     canLeave() {
       if (dirtyCount() && !confirm("剪輯頁還有修改沒套用，離開會丟掉。要離開嗎？")) return false;
