@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import shutil
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -26,6 +27,17 @@ FALLBACK_FONT = "Noto Sans TC"
 SUB_SIZE = 58
 SUB_MARGIN_V = 470
 AUDIO_RATE = 48000
+
+# 字幕樣式（LK-06 的版本可以換）。數字以 1080×1920 的畫面為準，輸出大小不同會等比例縮放。
+STYLES = {
+    # @kuenatwork：白字黑邊
+    "house": {"size": SUB_SIZE, "primary": "&H00FFFFFF", "outline_colour": "&H00000000", "back": "&H64000000",
+              "border_style": 1, "outline": 5, "shadow": 2, "margin_v": SUB_MARGIN_V},
+    # 黃字、半透明黑底框，位置高一點
+    "box": {"size": 62, "primary": "&H0000E6FF", "outline_colour": "&H59000000", "back": "&H00000000",
+            "border_style": 3, "outline": 14, "shadow": 0, "margin_v": 560},
+}
+STYLE_NAMES = {"house": "白字黑邊（@kuenatwork）", "box": "黃字黑底框、位置高一點"}
 
 
 def fonts_dir() -> Path:
@@ -46,16 +58,18 @@ def _ts(frames: int, fps) -> str:
     return f"{h}:{m:02d}:{s:02d}.{cs:02d}"
 
 
-def ass_text(el: edit_list.EditList) -> str:
+def ass_text(el: edit_list.EditList, style: str = "house") -> str:
     font = subtitle_font()
+    st = STYLES.get(style, STYLES["house"])
     lines = [
         "[Script Info]", "ScriptType: v4.00+", f"PlayResX: {el.width}", f"PlayResY: {el.height}", "WrapStyle: 2",
         "ScaledBorderAndShadow: yes", "", "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
         "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, "
         "MarginL, MarginR, MarginV, Encoding",
-        f"Style: Default,{font},{SUB_SIZE},&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,"
-        f"{0 if font == HOUSE_FONT else -1},0,0,0,100,100,2,0,1,5,2,2,70,70,{SUB_MARGIN_V},1",
+        f"Style: Default,{font},{st['size']},{st['primary']},{st['primary']},{st['outline_colour']},{st['back']},"
+        f"{0 if font == HOUSE_FONT else -1},0,0,0,100,100,2,0,{st['border_style']},{st['outline']},{st['shadow']},"
+        f"2,70,70,{st['margin_v']},1",
         "", "[Events]", "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
     for c in el.clips:
@@ -85,16 +99,21 @@ def _run_encode(args_before_codec: list[str], out: Path, timeout: float = 1800) 
     raise last  # type: ignore[misc]
 
 
-def preview(folder: Path, el: edit_list.EditList, progress=None) -> Path:
+def preview(folder: Path, el: edit_list.EditList, progress=None, *, out: str = PREVIEW,
+            size: tuple[int, int] = (PREVIEW_W, PREVIEW_H), style: str = "house") -> Path:
+    """把剪輯清單做成影片。預設是剪輯頁的預覽（720×1280）；LK-06 用同一套做版本預覽與 1080×1920 的成品。"""
     folder = Path(folder)
     progress = progress or (lambda f: None)
     fps = el.fps
-    tmp = folder / "cut" / "tmp"
+    out_path = folder / out
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    # 暫存資料夾用英數字命名：字幕濾鏡的路徑不能有引號（片名可能有）
+    tmp = folder / "cut" / "tmp" if out == PREVIEW else out_path.parent / f".render-{uuid.uuid4().hex[:8]}"
     if tmp.exists():
         shutil.rmtree(tmp)
     tmp.mkdir(parents=True)
     narr = sorted((c for c in el.clips if c.track == "narration"), key=lambda c: c.timeline_in)
-    w, h = PREVIEW_W, PREVIEW_H
+    w, h = size
 
     # 1) 畫面：每一段精準剪出來
     def seg(i_c):
@@ -107,8 +126,8 @@ def preview(folder: Path, el: edit_list.EditList, progress=None) -> Path:
     done = 0
     outs: list[Path] = []
     with ThreadPoolExecutor(max_workers=3) as pool:
-        for out in pool.map(seg, enumerate(narr)):
-            outs.append(out)
+        for seg_out in pool.map(seg, enumerate(narr)):
+            outs.append(seg_out)
             done += 1
             progress(0.6 * done / len(narr))
     listing = tmp / "list.txt"
@@ -153,7 +172,7 @@ def preview(folder: Path, el: edit_list.EditList, progress=None) -> Path:
 
     # 3) 疊 B-roll、最後燒字幕、合併
     ass = tmp / "subs.ass"
-    ass.write_text(ass_text(el), encoding="utf-8")
+    ass.write_text(ass_text(el, style), encoding="utf-8")
     inputs = ["-i", str(base), "-i", str(voice)]
     chain = ["[0:v]null[v0]"]
     cur = "v0"
@@ -181,14 +200,13 @@ def preview(folder: Path, el: edit_list.EditList, progress=None) -> Path:
     chain.append(f"[{cur}]subtitles=filename='{sub_path}':fontsdir='{fdir}'[vout]")
     graph = tmp / "final.txt"
     graph.write_text(";\n".join(chain), encoding="utf-8")
-    out = folder / PREVIEW
-    part = out.with_name("preview.part.mp4")
+    part = out_path.with_name(out_path.stem + ".part.mp4")
     _run_encode([*inputs, "-filter_complex_script", str(graph), "-map", "[vout]", "-map", "1:a",
                  "-c:a", "aac", "-b:a", "160k", "-r", str(fps), "-movflags", "+faststart", "-shortest"], part)
-    part.replace(out)
+    part.replace(out_path)
     progress(1.0)
     shutil.rmtree(tmp, ignore_errors=True)
-    return out
+    return out_path
 
 
 def review_clips(folder: Path, sources: dict[str, str], reviews: list, limit: int = 60) -> None:
