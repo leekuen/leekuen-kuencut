@@ -16,8 +16,15 @@ make check          # 目前至少包含 ticket-lint；專案檢查指令設定�
 
 ## 專案檢查指令
 
-{{TODO：由 setup 填寫——依技術棧列出 lint / typecheck / test / build 指令，
-分「改了哪一側就跑哪一段」。設定前，至少人工確認改動可正常執行。}}
+```
+make check                          # 已包含下面兩行
+python -m ruff check src tests      # 程式寫法
+python -m pytest                    # 測試
+```
+
+- 動到 `src/` 或 `tests/`：跑整個 `make check`。只改文件或票：框架檢查即可。
+- 還沒有 `src/` 時，`make check` 會印出「略過 ruff／pytest」——這是明說的略過，回報時照講。
+- 沒裝 ruff／pytest 時會直接失敗（不安靜跳過）：`python -m pip install ruff pytest`。
 
 ## 檢查輸出不要接管線（源專案 v4.90.0）
 

@@ -4,13 +4,23 @@
 
 .PHONY: help check ticket-lint dup-lint new-ticket next-framework-version \
         worktree worktree-list worktree-clean ticket-handoff \
-        walkthrough-lint confirm-lint confirm-lint-prod hooks
+        walkthrough-lint confirm-lint confirm-lint-prod hooks py-check
 
 help: ## 列出所有指令
 	@grep -E '^[a-zA-Z0-9_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-24s %s\n", $$1, $$2}'
 
-check: ticket-lint dup-lint ## 跑所有檢查（= CI；setup 後應包含專案的 lint/test）。輸出不要接管線
-	@echo "[check] OK（目前僅框架檢查；專案檢查由 setup 補上）"
+PYTHON ?= python
+
+check: ticket-lint dup-lint py-check ## 跑所有檢查（框架＋ruff＋pytest）。輸出不要接管線
+	@echo "[check] OK"
+
+py-check: ## 專案檢查：ruff＋pytest（還沒有 src/ 時明說略過）
+	@if [ -d src ]; then \
+		$(PYTHON) -m ruff check src $$( [ -d tests ] && echo tests ) && \
+		$(PYTHON) -m pytest; \
+	else \
+		echo "[py-check] SKIPPED ruff/pytest: no src/ yet"; \
+	fi
 
 # ── 票務 ──────────────────────────────────────────────────────────────
 

@@ -122,4 +122,8 @@ make hooks          # 啟用 .githooks/（每個 clone 一次；之後開發分�
 ./scripts/agent-status.sh   # 入口簡報用的一次性狀態快照（換工作樹要在那一棵重跑）
 ```
 
-{{專案常用指令（起環境、測試、部署等），setup 初始化時填寫。}}
+```
+make check                         # 框架檢查＋ruff＋pytest（輸出不要接管線）
+python -m pytest tests/<檔名>      # 只跑一個測試檔
+python -m pip install ruff pytest  # 第一次使用先裝檢查工具
+```

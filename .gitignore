@@ -21,6 +21,17 @@ __pycache__/
 .venv/
 venv/
 *.log
+.pytest_cache/
+.ruff_cache/
+
+# 影音素材與輸出（大檔，不進版控）
+*.mp4
+*.mov
+*.MOV
+*.mkv
+*.wav
+*.mp3
+*.m4a
 
 # 備份檔（可能含正式資料）
 *.sql
