@@ -91,8 +91,8 @@ def _not_installed() -> Status:
 def _not_logged_in(extra: str = "") -> Status:
     return Status(
         NOT_LOGGED_IN,
-        "Claude Code 還沒登入" + (f"（{extra}）" if extra else ""),
-        "打開 PowerShell，貼上下面這行按 Enter，照畫面用你的 Claude 訂閱帳號登入；登入後再按「重新檢查」。",
+        (f"Claude Code 還沒登入（{extra}）" if extra else "Claude Code 還沒登入，或登入已過期"),
+        "打開 PowerShell，貼上下面這行按 Enter，照畫面用你的 Claude 訂閱帳號重新登入；登入後再按「重新檢查」。",
         LOGIN_COMMAND,
     )
 

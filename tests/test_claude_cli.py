@@ -51,6 +51,15 @@ def test_not_logged_in(fake_exe, rc, out):
     st = claude_cli.check_status(runner=FakeRunner(rc, out))
     assert st.state == claude_cli.NOT_LOGGED_IN
     assert st.command == claude_cli.LOGIN_COMMAND
+    assert "過期" in st.message and "重新登入" in st.fix
+
+
+def test_expired_login_during_ask_tells_to_log_in_again(fake_exe):
+    out = json.dumps({"is_error": True, "result": "Failed to authenticate: OAuth session expired and could not be refreshed"})
+    with pytest.raises(claude_cli.ClaudeError) as ei:
+        claude_cli.ask("嗨", runner=FakeRunner(1, out))
+    assert ei.value.status.state == claude_cli.NOT_LOGGED_IN
+    assert ei.value.status.command == "claude auth login"
 
 
 def test_api_key_login_is_not_subscription(fake_exe):
