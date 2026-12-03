@@ -167,6 +167,7 @@ def plan(sheet: ScriptSheet, data: dict, words: dict[str, list[transcribe.Word]]
     skipped: list[dict] = []
     pstats = {"total": 0, "cut_sure": 0, "cut_unsure": 0, "kept": 0, "has_sound": 0, "saved": 0.0}
     tstats = {"rows_with_retakes": 0, "sure": 0, "unsure": 0}
+    names = {it["id"]: it["name"] for it in data.get("items", [])}
     kept_gaps = habits.get("kept_pause_gaps") or []
     habit_keep_below = statistics.median(kept_gaps) if len(kept_gaps) >= 3 else 0.0
     for r in sheet.rows:
@@ -175,7 +176,7 @@ def plan(sheet: ScriptSheet, data: dict, words: dict[str, list[transcribe.Word]]
         key = str(r.row)
         takes = data["matches"].get(key, [])
         if r.row in choices["skip_rows"]:
-            skipped.append({"row": r.row, "reason": "你標了不要這一句"})
+            skipped.append({"row": r.row, "reason": "你標了不要這一列"})
             continue
         if not takes:
             skipped.append({"row": r.row, "reason": "沒拍到"})
@@ -191,18 +192,19 @@ def plan(sheet: ScriptSheet, data: dict, words: dict[str, list[transcribe.Word]]
         ws = words.get(src)
         db = dbs.get(src)
         if ws is None or db is None:
-            skipped.append({"row": r.row, "reason": "找不到這一句的逐字稿，請重新匯入口播"})
+            skipped.append({"row": r.row, "reason": "找不到這一列的逐字稿，請重新匯入口播"})
             continue
         voice = transcribe.solid_voice(db)
         if len(takes) > 1:
             opts = [{"value": str(i), "text": t["spoken"],
-                     "label": f"第 {i + 1} 次（原片 {_mmss(t['start'], tenths=True)}）「{_short(t['spoken'])}」",
+                     "label": f"第 {i + 1} 次（{names.get(t['source'], '原片')} {_mmss(t['start'], tenths=True)}）"
+                              f"「{_short(t['spoken'])}」",
                      "span": [round(max(0.0, t["start"] - 0.5), 2), round(t["end"] + 0.5, 2)], "source": t["source"]}
                     for i, t in enumerate(takes)]
             reviews.append(Review(
                 id=f"take:{r.row}", kind="take" if not sure else "take-sure", row=r.row, source=src, at=tk["start"],
                 span=(max(0.0, tk["start"] - 0.5), tk["end"] + 0.5),
-                text=f"第 {r.row} 句講了 {len(takes)} 次，用的是第 {pick + 1} 次", options=opts, choice=str(pick),
+                text=f"第 {r.row} 列講了 {len(takes)} 次，用的是第 {pick + 1} 次", options=opts, choice=str(pick),
             ))
         first, last = tk["first"], tk["last"]
         # 這一次的頭尾：不碰到前後不屬於這次的字
@@ -225,9 +227,10 @@ def plan(sheet: ScriptSheet, data: dict, words: dict[str, list[transcribe.Word]]
                 pid not in choices["cut_pauses"] and gap < habit_keep_below)
             if not sure_pause:
                 reviews.append(Review(
-                    id=f"pause:{pid}", kind="pause", row=r.row, source=src, at=ws[i].end,
+                    id=f"pause:{pid}", row=r.row, source=src, at=ws[i].end,
+                    kind="pause-done" if pid in choices["keep_pauses"] or pid in choices["cut_pauses"] else "pause",
                     span=(max(0.0, ws[i].end - REVIEW_SPAN), ws[i + 1].start + REVIEW_SPAN),
-                    text=f"第 {r.row} 句「{ws[i].text}」後面停了 {gap:.1f} 秒",
+                    text=f"第 {r.row} 列「{ws[i].text.rstrip('，。,.!?！？')}」後面停了 {gap:.1f} 秒",
                     options=[{"value": "cut", "label": "剪掉停頓"}, {"value": "keep", "label": "留著"}],
                     choice="keep" if keep else "cut",
                 ))
@@ -259,6 +262,7 @@ def _mmss(t: float, tenths: bool = False) -> str:
 
 
 def _short(text: str, n: int = 12) -> str:
+    text = text.translate(str.maketrans({",": "，", "?": "？", "!": "！"})).rstrip("，。")
     return text if len(text) <= n else text[:n] + "…"
 
 
@@ -448,7 +452,7 @@ def build(folder: Path, progress=None, home: Path | None = None, render_preview:
         render.preview(folder, el, lambda f: progress("產生預覽影片", 0.2 + 0.65 * f))
         result["preview"] = render.PREVIEW
         progress("剪出要你聽的片段", 0.88)
-        render.review_clips(folder, paths, [r for r in pl.reviews if r.kind in ("take", "pause")])
+        render.review_clips(folder, paths, [r for r in pl.reviews if r.kind in ("take", "pause", "pause-done")])
     cut = load_cut(folder)
     cut["result"] = result
     save_cut(folder, cut)

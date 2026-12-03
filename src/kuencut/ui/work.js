@@ -4,7 +4,7 @@
 (() => {
   const STATUS = {
     shot: { icon: "✓", text: "已拍到", cls: "ok" },
-    unsure: { icon: "⚠", text: "不確定", cls: "warn" },
+    unsure: { icon: "⚠", text: "對不太上", cls: "warn" },
     missing: { icon: "✕", text: "沒拍到", cls: "bad" },
   };
   const KIND_LABEL = { narration: "口播", broll: "B-roll", photo: "照片" };
@@ -62,7 +62,7 @@
 
   function watchJob(prefix, job, onDone) {
     clearTimeout(pollTimer);
-    lockActions(true);
+    lockActions(true, prefix);
     showJob(prefix, job);
     const tick = async () => {
       let j;
@@ -81,9 +81,10 @@
     pollTimer = setTimeout(tick, 500);
   }
 
-  function lockActions(busy) {
+  function lockActions(busy, prefix) {
     for (const id of ["btn-import", "btn-cut", "btn-cut-apply"]) $(id).disabled = busy;
-    $("btn-import").textContent = busy ? "處理中…" : "匯入素材…";
+    // 正在剪輯時，匯入鈕只是暫停，不要寫「處理中」讓人以為匯入還沒跑完
+    $("btn-import").textContent = busy && prefix === "footage" ? "處理中…" : "匯入素材…";
   }
 
   async function refreshSteps() {
@@ -117,9 +118,25 @@
     refreshSteps();
   }
 
-  function statusBadge(st) {
+  function statusBadge(st, unplaced) {
     const s = STATUS[st];
-    return el("span", { class: "badge badge-" + s.cls }, s.icon + " " + s.text);
+    return el("span", { class: "badge badge-" + s.cls }, s.icon + " " + (unplaced ? "還沒放素材" : s.text));
+  }
+
+  // 只缺 B-roll／照片：多半是拍了、匯入了、只是還沒指定放哪一列，不能叫人去補拍
+  function onlyVisualMissing(r) {
+    return r.status === "missing" && r.lacks.length > 0 && !r.lacks.includes("口播");
+  }
+
+  function lackText(r) {
+    const parts = [];
+    if (r.lacks.includes("口播")) parts.push("缺口播" + (r.shooting_tip ? "｜拍攝建議：" + r.shooting_tip : ""));
+    const visual = r.lacks.filter((k) => k !== "口播");
+    if (visual.length) {
+      parts.push("缺" + visual.join("、") + "（已經拍好匯入的話，到下面「匯入的檔案」把它放到第 " + r.row + " 列）"
+        + (r.lacks.includes("口播") || !r.shooting_tip ? "" : "｜拍攝建議：" + r.shooting_tip));
+    }
+    return parts.join("；");
   }
 
   function diffLine(parts) {
@@ -142,8 +159,8 @@
     $("footage-summary").replaceChildren(
       ...(f.has_sheet ? [
         el("span", { class: "status-ok" }, "✓ 已拍到 " + c.shot), "　",
-        el("span", { class: "status-warn" }, "⚠ 不確定 " + c.unsure), "　",
-        el("span", { class: "status-bad" }, "✕ 沒拍到 " + c.missing),
+        el("span", { class: "status-warn" }, "⚠ 對不太上 " + c.unsure), "　",
+        el("span", { class: "status-bad" }, "✕ 還缺 " + c.missing),
       ] : []),
     );
     $("footage-no-sheet").hidden = f.has_sheet;
@@ -153,7 +170,7 @@
     $("footage-missing").hidden = missing.length === 0;
     $("footage-missing-list").replaceChildren(...missing.map((r) => el("li", {},
       el("strong", {}, "第 " + r.row + " 列 "), (r.line || "（" + KIND_LABEL[r.shot_type] + "）"),
-      el("span", { class: "muted" }, "　缺" + r.lacks.join("、") + (r.shooting_tip ? "｜拍攝建議：" + r.shooting_tip : "")),
+      el("span", { class: "muted" }, "　" + lackText(r)),
     )));
 
     const names = Object.fromEntries(f.items.map((i) => [i.id, i.name]));
@@ -161,12 +178,13 @@
       const li = el("li", { class: "row-item", "data-row": r.row },
         el("div", { class: "row-head" },
           el("span", { class: "row-no" }, String(r.row)),
-          statusBadge(r.status),
+          statusBadge(r.status, onlyVisualMissing(r)),
           el("span", { class: "muted small" }, KIND_LABEL[r.shot_type] + (r.section ? "・" + r.section : "")),
           r.takes.length > 1 ? el("span", { class: "muted small" }, "講了 " + r.takes.length + " 次") : null,
         ),
         r.diff.length ? diffLine(r.diff) : el("p", { class: "line" }, r.line || "（沒有台詞）"),
-        r.status !== "shot" && r.shooting_tip ? el("p", { class: "muted small" }, "拍攝建議：" + r.shooting_tip) : null,
+        r.status === "unsure" ? el("p", { class: "muted small" }, "講的跟台詞差比較多：對照上面，意思對就不用補拍") : null,
+        r.status === "missing" ? el("p", { class: "muted small" }, lackText(r)) : null,
         r.assigned.length ? el("p", { class: "chips" }, ...r.assigned.map((id) => el("span", { class: "chip" }, names[id]))) : null,
       );
       if (r.shot_type !== "narration") {
@@ -375,11 +393,17 @@
   }
   $("btn-cut").addEventListener("click", startCut);
   $("btn-cut-apply").addEventListener("click", startCut);
-  $("btn-cut-discard").addEventListener("click", () => { changes = emptyChanges(); renderCut(); });
+  $("btn-cut-discard").addEventListener("click", () => {
+    const n = dirtyCount();
+    if (n > 1 && !confirm("放棄這 " + n + " 處修改？改過的字幕和選擇會回到上次預覽的樣子。")) return;
+    changes = emptyChanges();
+    renderCut();
+  });
 
   function updateDirty() {
     const n = dirtyCount();
     $("cut-apply-bar").hidden = n === 0;
+    $("btn-cut").hidden = n > 0;  // 有沒套用的修改時，用底下那顆「套用並重新產生預覽」
     $("cut-dirty-text").textContent = "有 " + n + " 處修改還沒套用";
   }
 
@@ -387,7 +411,7 @@
     const r = cut.result;
     $("cut-empty").hidden = Boolean(r);
     $("cut-body").hidden = !r;
-    $("btn-cut").textContent = r ? "重新剪一次" : "開始剪輯";
+    $("btn-cut").textContent = r ? "重新產生預覽" : "開始剪輯";
     updateDirty();
     if (!r) return;
     // 預覽換了才重新載入影片（改選項時重畫畫面，不能把正在播的影片洗掉）
@@ -400,17 +424,18 @@
     const p = r.pauses;
     $("cut-summary").replaceChildren(
       el("strong", {}, "長度 " + mmss(r.duration)),
-      "　" + r.rows.length + " 句・字幕 " + r.subtitles + " 行・剪掉停頓 " + (p.cut_sure + p.cut_unsure) + " 處（省 " + p.saved + " 秒）",
+      "　用到腳本 " + r.rows.length + " 列・字幕 " + r.subtitles + " 行・剪掉停頓 " + (p.cut_sure + p.cut_unsure) + " 處（省 " + p.saved + " 秒）",
     );
     const skipped = r.skipped_rows;
     $("cut-skipped").hidden = skipped.length === 0;
-    $("cut-skipped").textContent = "沒剪進去：" + skipped.map((s) => "第 " + s.row + " 句（" + s.reason + "）").join("、");
+    $("cut-skipped").textContent = "沒剪進去：" + skipped.map((s) => "第 " + s.row + " 列（" + s.reason + "）").join("、");
 
     // 要你決定的：拿不準的重錄與停頓，附片段可以聽
-    const reviews = r.reviews.filter((v) => v.kind === "take" || v.kind === "pause");
+    const reviews = r.reviews.filter((v) => v.kind === "take" || isPause(v));
     $("cut-reviews-box").hidden = reviews.length === 0;
     $("cut-reviews").replaceChildren(...reviews.map((v) => {
-      const li = el("li", { class: "review" }, el("p", { class: "review-title" }, v.text));
+      const done = v.kind === "pause-done" ? "（你選了：" + (v.choice === "keep" ? "留著" : "剪掉") + "）" : "";
+      const li = el("li", { class: "review" + (done ? " review-done" : "") }, el("p", { class: "review-title" }, v.text, done ? el("span", { class: "muted small" }, done) : null));
       const name = "rv-" + v.id;
       v.options.forEach((o, k) => {
         const current = currentChoice(v);
@@ -421,7 +446,7 @@
         li.append(label);
         if (v.kind === "take") li.append(clip(v.id, k));
       });
-      if (v.kind === "pause") li.append(el("p", { class: "muted small" }, "原片前後幾秒，聽聽看這個停頓自然嗎："), clip(v.id, 0));
+      if (isPause(v)) li.append(el("p", { class: "muted small" }, "原片前後幾秒，聽聽看這個停頓自然嗎："), clip(v.id, 0));
       return li;
     }));
 
@@ -436,13 +461,13 @@
         const li = el("li", { class: "row-item" + (off ? " row-off" : "") },
           el("div", { class: "row-head" },
             el("span", { class: "row-no" }, String(row.row)),
-            row.skipped ? null : el("button", { type: "button", class: "btn btn-text btn-small", onclick: () => seek(row.start) }, mmss(row.start)),
-            el("label", { for: "skip-" + row.row, class: "small" }, cb, " 不要這句"),
+            row.skipped ? null : el("button", { type: "button", class: "btn btn-text btn-small", onclick: () => seek(row.start), title: "跳到預覽的這裡" }, "▶ " + mmss(row.start)),
+            el("label", { for: "skip-" + row.row, class: "small" }, cb, " 不要這一列"),
           ),
         );
         const tv = takeReviews[row.row];
         if (tv && !row.skipped) {
-          const sel = el("select", { "aria-label": "第 " + row.row + " 句用哪一次" },
+          const sel = el("select", { "aria-label": "第 " + row.row + " 列用哪一次" },
             ...tv.options.map((o) => el("option", { value: o.value }, o.label)));
           sel.value = currentChoice(tv);
           sel.addEventListener("change", () => setChoice(tv, sel.value));
@@ -450,7 +475,7 @@
         }
         for (const s of row.subtitles) {
           const edited = (changes.subs[row.row] || {})[s.key];
-          const input = el("input", { type: "text", "aria-label": "第 " + row.row + " 句的字幕", class: "sub-input" });
+          const input = el("input", { type: "text", "aria-label": "第 " + row.row + " 列的字幕", class: "sub-input" });
           input.value = edited !== undefined ? edited : s.text;
           input.addEventListener("input", () => setSub(row.row, s, input.value));
           li.append(input);
@@ -464,8 +489,12 @@
     return el("video", { class: "review-clip", controls: "", preload: "metadata", src: mediaUrl(file) });
   }
 
+  function isPause(v) {
+    return v.kind === "pause" || v.kind === "pause-done";
+  }
+
   function currentChoice(v) {
-    if (v.kind === "pause") {
+    if (isPause(v)) {
       const pid = v.id.slice("pause:".length);
       return changes.pauses[pid] || v.choice;
     }
@@ -474,7 +503,7 @@
   }
 
   function setChoice(v, value) {
-    if (v.kind === "pause") {
+    if (isPause(v)) {
       const pid = v.id.slice("pause:".length);
       if (value === v.choice) delete changes.pauses[pid]; else changes.pauses[pid] = value;
     } else if (value === v.choice) {
