@@ -291,30 +291,36 @@ li{{margin:6px 0}}.note{{background:#fff7e0;border-left:4px solid #e0a800;paddin
 <p class="note">素材沒有複製到這裡：時間軸直接指向專案資料夾裡的原始素材。
 <b>專案資料夾不要搬走或改名</b>，不然 Resolve 會找不到素材。</p>
 
+<p>下面的選單名稱照 Resolve 預設的英文介面寫。</p>
+
 <h2>1. 開一個新專案</h2>
 <ol>
-<li>打開 DaVinci Resolve，在「專案管理員」按「新增專案」，取個名字（例如片名）。</li>
+<li>打開 DaVinci Resolve，在專案管理員點「New Project」，取個名字（例如片名）。</li>
 </ol>
 
 <h2>2. 匯入時間軸</h2>
 <ol>
-<li>上方選單「檔案」→「匯入」→「時間軸…」（英文介面是 File → Import → Timeline…）。</li>
+<li>上方選單 File → Import → Timeline…。</li>
 <li>選這個資料夾裡的 <code>{escape(files["fcpxml"])}</code>，按「開啟」。</li>
-<li>跳出的視窗裡，勾選「自動將來源素材導入媒體池」，其他不用改，按「確定」。</li>
-<li>如果問你要不要改專案設定（畫面大小 {el.width}×{el.height}、每秒 {fps_text} 格），選「是／變更」。</li>
+<li>跳出「Load XML」視窗，裡面的選項不用改，直接按「Ok」。
+素材會自動放進左上的素材區（Media Pool），時間軸的畫面大小 {el.width}×{el.height}、每秒 {fps_text} 格也會自動設好。</li>
+<li>如果跳出要你輸入名字的小視窗，是因為專案裡已經有同名的時間軸：換個名字再按「Ok」。</li>
 </ol>
 
-<h2>3. 字幕</h2>
+<h2>3. 加上字幕（一定要做）</h2>
+<p>字幕不會跟著時間軸一起進來，要另外放：</p>
 <ol>
-<li>如果時間軸上已經有字幕軌、字也出現在畫面上，這一步跳過。</li>
-<li>沒有的話：把播放頭拉到時間軸最開頭（00:00:00:00）。</li>
-<li>「檔案」→「匯入」→「字幕…」，選 <code>{escape(files["srt"])}</code>，字幕會放進時間軸最上面的字幕軌。</li>
+<li>File → Import → Subtitle…，選 <code>{escape(files["srt"])}</code>。
+字幕檔會出現在左上的素材區，還不在時間軸上。</li>
+<li>在時間軸左邊的軌道名稱（V1、V2…）上按右鍵 →「Add Subtitle Track」，會多一條 ST1 字幕軌。</li>
+<li>把素材區裡的字幕檔拖到 ST1 軌的最左邊（貼齊 00:00:00:00），字幕就會出現在對的時間。</li>
 </ol>
 
 <h2>4. 檢查一下</h2>
 <ul>
 <li>從頭播一遍：片段順序、B-roll 出現的位置、字幕，應該和你在 kuencut 剪好的一樣。</li>
-<li>B-roll 在口播上面一層、照片再上面一層；B-roll 本身的聲音沒有帶進來（只有口播的聲音）。</li>
+<li>口播在 V1，B-roll 在 V2、照片在 V3；B-roll 本身的聲音沒有帶進來（只有口播的聲音）。</li>
+<li>如果某個片段變成紅色、顯示「Media Offline」，是素材被搬走或改名了：把專案資料夾放回原位再打開。</li>
 </ul>
 <p>有問題就把 Resolve 的畫面截圖給協助你的人。</p>
 </body></html>

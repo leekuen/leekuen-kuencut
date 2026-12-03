@@ -51,6 +51,10 @@ def test_export_writes_new_folder_with_four_files(project):
     name = "三個讓桌面不再亂的小習慣"
     assert sorted(p.name for p in folder.iterdir()) == sorted(
         [f"{name}.fcpxml", f"{name}.otio", f"{name}.srt", "怎麼匯入 Resolve.html"])
+    # 說明照 Resolve 21 實測的步驟寫：字幕不會跟時間軸一起進來，要另加字幕軌再拖上去；不提 mp4
+    guide = (folder / "怎麼匯入 Resolve.html").read_text(encoding="utf-8")
+    assert "File → Import → Timeline" in guide and "Add Subtitle Track" in guide
+    assert "mp4" not in guide
     # 既有檔案（剪輯清單、素材）一個都沒動
     assert {p: p.stat().st_mtime_ns for p in before} == before
     # 再輸出一次：另開新資料夾，不覆蓋
