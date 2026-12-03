@@ -29,7 +29,7 @@ PRODUCT_DIRS=("src" "tests")
 # 「動 UI 前先套 ui-design skill」閘門的守備範圍（源專案 v4.6.0 的 hook，這裡改成可設定）。
 # 例：UI_PATH_GLOBS=("web/*.tsx" "web/*.jsx" "app/*.vue" "server/templates/*.html")
 # 空陣列 = 閘門不擋（專案沒有畫面、或還沒決定範圍時）。
-UI_PATH_GLOBS=()
+UI_PATH_GLOBS=("src/kuencut/ui/*")
 
 # 開新工作區（make worktree）時，要從主目錄原樣複製過去的「不進版控」檔案
 # （相對 repo 根目錄的 shell 樣式；例：WORKTREE_COPY_GLOBS=(".env" "config/local.*.json")）。

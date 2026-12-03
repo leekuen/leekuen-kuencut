@@ -4,7 +4,7 @@ title: 多版本與輸出mp4
 status: 待開發        # 待開發 | 開發中 | 完成 | 作廢
 roles: [創作者]
 owner:
-depends: [LK-05]
+depends: [LK-04, LK-05]
 spec: docs/SPEC.md#3-功能細節
 created: 2026-12-03
 updated: 2026-12-03
@@ -65,4 +65,5 @@ updated: 2026-12-03
 
 ## 開發備註（/dev 填寫）
 
+- 排程：第 3 波（第 2 波三條都進 stage 後再做，順便跑一期整體驗收）。使用者 2026-12-03 同意分三波、第 2 波三條平行。
 - 一期共 7 張依序做（LK-01→LK-07），可重用現有 skill：kuen-reels-editing、kuen-video-editing、captions、broll、vlog-pacing、resolve-scripting。
