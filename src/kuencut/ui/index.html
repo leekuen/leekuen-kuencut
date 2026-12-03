@@ -67,6 +67,77 @@
       <ol id="project-steps" class="steps steps-large"></ol>
       <p class="path-line"><span class="muted">資料夾</span> <span id="project-path" class="path"></span></p>
     </section>
+
+    <!-- 素材與剪輯（LK-03、LK-04）：work.js -->
+    <div class="tabs" role="tablist" aria-label="專案工作">
+      <button type="button" role="tab" id="tab-footage" aria-controls="panel-footage" aria-selected="true">素材</button>
+      <button type="button" role="tab" id="tab-cut" aria-controls="panel-cut" aria-selected="false" tabindex="-1">剪輯</button>
+    </div>
+
+    <section class="card" id="panel-footage" role="tabpanel" aria-labelledby="tab-footage">
+      <div class="card-head">
+        <h2>素材</h2>
+        <button type="button" class="btn btn-primary" id="btn-import">匯入素材…</button>
+      </div>
+      <div id="footage-job" class="job" hidden>
+        <p class="job-label"><span id="footage-job-label"></span> <span id="footage-job-pct" class="muted"></span></p>
+        <progress id="footage-job-bar" max="1" value="0"></progress>
+      </div>
+      <p id="footage-error" class="alert" hidden></p>
+      <p id="footage-loading" class="muted">載入中…</p>
+      <div id="drop-zone" class="drop-zone" hidden>
+        <p class="empty-title">把影片、照片拖到這裡</p>
+        <p class="muted">或按「匯入素材…」選檔案或資料夾。支援 mp4、mov、jpg、png、heic，原始檔不會被搬動或修改。</p>
+      </div>
+      <div id="footage-body" hidden>
+        <p id="footage-summary" class="summary"></p>
+        <div id="footage-missing" class="notice" hidden>
+          <p class="notice-title">還缺這些，補拍後再匯入</p>
+          <ul id="footage-missing-list"></ul>
+        </div>
+        <h3>腳本每一列</h3>
+        <p id="footage-no-sheet" class="muted" hidden>還沒有腳本表。完成腳本後，這裡會列出每一句拍到了沒有。</p>
+        <ol id="footage-rows" class="row-list"></ol>
+        <h3>匯入的檔案</h3>
+        <ul id="footage-items" class="item-list"></ul>
+      </div>
+    </section>
+
+    <section class="card" id="panel-cut" role="tabpanel" aria-labelledby="tab-cut" hidden>
+      <div class="card-head">
+        <h2>剪輯</h2>
+        <button type="button" class="btn btn-primary" id="btn-cut">開始剪輯</button>
+      </div>
+      <div id="cut-job" class="job" hidden>
+        <p class="job-label"><span id="cut-job-label"></span> <span id="cut-job-pct" class="muted"></span></p>
+        <progress id="cut-job-bar" max="1" value="0"></progress>
+      </div>
+      <p id="cut-error" class="alert" hidden></p>
+      <div id="cut-empty" class="empty" hidden>
+        <p class="empty-title">還沒有剪輯</p>
+        <p class="muted" id="cut-empty-text">按「開始剪輯」，程式會照腳本順序排好口播、剪掉重錄與停頓、上字幕，做一版預覽。</p>
+      </div>
+      <div id="cut-body" class="cut-layout" hidden>
+        <div class="cut-preview">
+          <video id="cut-video" controls preload="metadata"></video>
+          <p id="cut-summary" class="summary"></p>
+        </div>
+        <div class="cut-side">
+          <div id="cut-reviews-box" hidden>
+            <h3>要你決定的</h3>
+            <ol id="cut-reviews" class="review-list"></ol>
+          </div>
+          <h3>每一句</h3>
+          <p id="cut-skipped" class="muted small" hidden></p>
+          <ol id="cut-rows" class="row-list"></ol>
+        </div>
+      </div>
+      <div id="cut-apply-bar" class="apply-bar" hidden>
+        <span id="cut-dirty-text"></span>
+        <button type="button" class="btn btn-text" id="btn-cut-discard">放棄修改</button>
+        <button type="button" class="btn btn-primary" id="btn-cut-apply">套用並重新產生預覽</button>
+      </div>
+    </section>
   </main>
 
   <dialog id="dlg-new" aria-labelledby="dlg-new-title">
@@ -104,6 +175,41 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-import" aria-labelledby="dlg-import-title">
+    <form id="form-import" method="dialog">
+      <h2 id="dlg-import-title">匯入素材</h2>
+      <div class="actions pick-row" id="import-pickers">
+        <button type="button" class="btn btn-secondary" id="btn-pick-files">選檔案…</button>
+        <button type="button" class="btn btn-secondary" id="btn-pick-folder">選資料夾…</button>
+      </div>
+      <label for="import-paths">檔案或資料夾的位置（一行一個）</label>
+      <textarea id="import-paths" rows="4" placeholder="例如 D:\影片\黑膠錄音亭"></textarea>
+      <p id="import-error" class="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-text" data-close>取消</button>
+        <button type="submit" class="btn btn-primary" id="btn-do-import" disabled>匯入</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-relink" aria-labelledby="dlg-relink-title">
+    <form id="form-relink" method="dialog">
+      <h2 id="dlg-relink-title">重新指定位置</h2>
+      <p id="relink-name" class="muted"></p>
+      <label for="relink-path">這個檔案現在的位置</label>
+      <div class="field-row">
+        <input id="relink-path" type="text" autocomplete="off">
+        <button type="button" class="btn btn-secondary" id="btn-pick-relink">選擇…</button>
+      </div>
+      <p id="relink-error" class="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-text" data-close>取消</button>
+        <button type="submit" class="btn btn-primary" id="btn-do-relink" disabled>確定</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="app.js"></script>
+  <script src="work.js"></script>
 </body>
 </html>

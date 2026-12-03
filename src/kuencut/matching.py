@@ -166,15 +166,40 @@ def row_status(takes: list[Take]) -> str:
 
 
 def diff(line: str, spoken: str) -> list[dict]:
-    """台詞和實際講的差在哪：same（一樣）／said（多講或改講的字）／script（台詞有、沒講的字）。"""
-    a, b = re.sub(r"\s+", "", line), re.sub(r"\s+", "", spoken)
+    """台詞和實際講的差在哪：same（一樣）／said（多講或改講的字）／script（台詞有、沒講的字）。
+
+    標點、空白、大小寫、異體字（鍾／鐘）不算差別：台詞的標點照原樣留著、算「一樣」。
+    """
+    a_keys = [(ch, normalize(ch)) for ch in line]
+    b_chars = [ch for ch in spoken if normalize(ch)]
+    a_idx = [i for i, (_, k) in enumerate(a_keys) if k]
+    seq_a = [a_keys[i][1] for i in a_idx]
+    seq_b = [normalize(ch) for ch in b_chars]
     out: list[dict] = []
-    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+
+    def add(kind: str, text: str) -> None:
+        if not text:
+            return
+        if out and out[-1]["kind"] == kind:
+            out[-1]["text"] += text
+        else:
+            out.append({"kind": kind, "text": text})
+
+    pos = 0  # 台詞已經輸出到哪個字（不含）
+
+    def script_span(i1: int, i2: int, kind: str) -> None:
+        nonlocal pos
+        for k in range(i1, i2):
+            i = a_idx[k]
+            add("same", line[pos:i])  # 前面的標點／空白
+            add(kind, line[i])
+            pos = i + 1
+
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, seq_a, seq_b, autojunk=False).get_opcodes():
         if op == "equal":
-            out.append({"kind": "same", "text": a[i1:i2]})
+            script_span(i1, i2, "same")
             continue
-        if i2 > i1:
-            out.append({"kind": "script", "text": a[i1:i2]})
-        if j2 > j1:
-            out.append({"kind": "said", "text": b[j1:j2]})
-    return out
+        script_span(i1, i2, "script")
+        add("said", "".join(b_chars[j1:j2]))
+    add("same", line[pos:])
+    return [d if d["kind"] != "same" else {"kind": "same", "text": re.sub(r"\s+", " ", d["text"])} for d in out]

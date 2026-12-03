@@ -11,15 +11,26 @@ if errorlevel 1 (
   exit /b 1
 )
 
-python -c "import importlib.util,sys; sys.exit(importlib.util.find_spec('webview') is None)" >nul 2>nul
+python -c "import importlib.util as u,sys; sys.exit(any(u.find_spec(m) is None for m in ('webview','numpy','faster_whisper','opencc','jieba')))" >nul 2>nul
 if errorlevel 1 (
-  echo 第一次使用，正在安裝 kuencut 需要的元件……
-  python -m pip install --user "pywebview>=5"
+  echo 正在安裝 kuencut 需要的元件，第一次會比較久……
+  python -m pip install --user "pywebview>=5" numpy "faster-whisper>=1.0" opencc jieba
   if errorlevel 1 (
     echo 安裝失敗，請把上面的訊息截圖傳給協助你的人。
     pause
     exit /b 1
   )
+)
+
+rem 字幕逐字對時用的第二個模型；裝不起來也能用，只是字幕時間比較不準
+python -c "import importlib.util,sys; sys.exit(importlib.util.find_spec('sherpa_onnx') is None)" >nul 2>nul
+if errorlevel 1 python -m pip install --user sherpa-onnx >nul 2>nul
+
+where ffmpeg >nul 2>nul
+if errorlevel 1 (
+  echo 找不到 ffmpeg：匯入素材和剪輯會用到它。請先安裝 ffmpeg（例如在命令提示字元輸入 winget install ffmpeg），再雙擊一次這個檔案。
+  pause
+  exit /b 1
 )
 
 start "" pythonw -m kuencut

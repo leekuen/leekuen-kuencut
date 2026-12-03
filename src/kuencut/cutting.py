@@ -195,7 +195,8 @@ def plan(sheet: ScriptSheet, data: dict, words: dict[str, list[transcribe.Word]]
             continue
         voice = transcribe.solid_voice(db)
         if len(takes) > 1:
-            opts = [{"value": str(i), "label": f"第 {i + 1} 次（{_mmss(t['start'])}）", "text": t["spoken"],
+            opts = [{"value": str(i), "text": t["spoken"],
+                     "label": f"第 {i + 1} 次（原片 {_mmss(t['start'], tenths=True)}）「{_short(t['spoken'])}」",
                      "span": [round(max(0.0, t["start"] - 0.5), 2), round(t["end"] + 0.5, 2)], "source": t["source"]}
                     for i, t in enumerate(takes)]
             reviews.append(Review(
@@ -251,8 +252,14 @@ def plan(sheet: ScriptSheet, data: dict, words: dict[str, list[transcribe.Word]]
     return Plan(pieces, reviews, skipped, pstats, tstats)
 
 
-def _mmss(t: float) -> str:
+def _mmss(t: float, tenths: bool = False) -> str:
+    if tenths:
+        return f"{int(t // 60)}:{t % 60:04.1f}"
     return f"{int(t // 60)}:{int(t % 60):02d}"
+
+
+def _short(text: str, n: int = 12) -> str:
+    return text if len(text) <= n else text[:n] + "…"
 
 
 def _frames(t: float) -> int:

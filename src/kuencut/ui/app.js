@@ -119,9 +119,11 @@ function openProjectView(p) {
   $("view-list").hidden = true;
   $("view-project").hidden = false;
   $("btn-back").focus();
+  if (window.kuencutWork) window.kuencutWork.open(p);
 }
 
 $("btn-back").addEventListener("click", () => {
+  if (window.kuencutWork && !window.kuencutWork.canLeave()) return;
   $("view-project").hidden = true;
   $("view-list").hidden = false;
   loadProjects();
