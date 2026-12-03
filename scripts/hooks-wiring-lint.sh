@@ -66,10 +66,13 @@ if [ ! -f "$SETTINGS" ]; then
   err "找不到 ${SETTINGS}——hook 都掛在這個檔，沒有它就一支都不會被呼叫"
   exit 1
 fi
-if ! python3 -c "$PY" "$SETTINGS" > "$WIRED" 2> "$TMP/py.err"; then
+if ! python3 -c "$PY" "$SETTINGS" > "$TMP/wired.raw" 2> "$TMP/py.err"; then
   err "${SETTINGS} 讀不懂（$(cat "$TMP/py.err")）——先修好，裡面掛的 hook 才接得上"
   exit 1
 fi
+# Windows 上的 Python 每行印 \r\n：read 讀回來最後一欄會多一個 \r，「abs」就變成對不上的「abs\r」，
+# 每一筆都被誤報沒錨定（模板內補的，Windows Git Bash 實測）
+tr -d '\r' < "$TMP/wired.raw" > "$WIRED"
 
 check_exec() {  # check_exec <相對路徑> <沒有執行權限的後果>
   local path="$1" mode

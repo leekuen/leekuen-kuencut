@@ -51,6 +51,17 @@ check() {  # check <期望 exit> <說明> [訊息裡要有的字]
   ok "$2"
 }
 
+skipped=""
+skip() { echo "[hooks-wiring-lint-test] - 略過：$1"; skipped=$((skipped + 1)); }
+
+# Windows（Git Bash）沒有執行權限位元：開頭是 #! 的檔案一律算可執行，chmod -x 不會生效。
+# 拿不掉就略過「沒有執行權限」那幾條（這台機器上根本不會發生），並講出來；
+# 版控裡記的模式那一條照樣測——Windows 上新建的腳本會在那裡被抓到（模板內補的）。
+drop_x() {  # drop_x <檔案>：拿掉執行權限；拿不掉回 1
+  chmod -x "$1"
+  [ ! -x "$1" ]
+}
+
 # ── 現況 ───────────────────────────────────────────────────
 build
 check 0 "照現況複製進沙盒 → 通過" "OK"
@@ -71,8 +82,11 @@ check 1 "新 hook 掛了、但沒登記該掛哪 → 點名" "scripts/brand-new-
 
 # ── 掛了但叫不動 ───────────────────────────────────────────
 build
-chmod -x "$R/scripts/ticket-gate-hook.sh"
-check 1 "hook 沒有執行權限 → 點名" "scripts/ticket-gate-hook.sh 沒有執行權限"
+if drop_x "$R/scripts/ticket-gate-hook.sh"; then
+  check 1 "hook 沒有執行權限 → 點名" "scripts/ticket-gate-hook.sh 沒有執行權限"
+else
+  skip "hook 沒有執行權限 → 點名（這台機器的 chmod -x 不生效，例如 Windows）"
+fi
 
 build
 rm -f "$R/scripts/ticket-gate-hook.sh"
@@ -151,6 +165,11 @@ check 1 "沒有 settings → 講出找不到" "找不到"
 build
 git -C "$R" init -q > /dev/null 2>&1
 git -C "$R" add scripts/ticket-gate-hook.sh > /dev/null 2>&1
+# Windows 上 git init 會設 core.fileMode=false，新加的檔案一律記成 100644；
+# 這裡要的是「版控裡記成可執行」的起點，就直接記上去
+if [ "$(git -C "$R" config --get core.fileMode)" = "false" ]; then
+  git -C "$R" update-index --chmod=+x scripts/ticket-gate-hook.sh > /dev/null 2>&1
+fi
 check 0 "版控裡記的是可執行 → 通過"
 git -C "$R" update-index --chmod=-x scripts/ticket-gate-hook.sh > /dev/null 2>&1
 check 1 "這台機器上可執行、版控裡記的卻不是 → 點名" "scripts/ticket-gate-hook.sh 在版控裡記的不是可執行"
@@ -159,10 +178,14 @@ check 1 "這台機器上可執行、版控裡記的卻不是 → 點名" "script
 build
 mkdir -p "$R/.githooks"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$R/.githooks/sample-hook"
-check 1 "git hook 沒有執行權限 → 點名" ".githooks/sample-hook 沒有執行權限"
+if drop_x "$R/.githooks/sample-hook"; then
+  check 1 "git hook 沒有執行權限 → 點名" ".githooks/sample-hook 沒有執行權限"
+else
+  skip "git hook 沒有執行權限 → 點名（這台機器的 chmod -x 不生效，例如 Windows）"
+fi
 chmod +x "$R/.githooks/sample-hook"
 check 0 "git hook 補上執行權限 → 通過"
 printf '#!/usr/bin/env bash\nif then\n' > "$R/.githooks/sample-hook"
 check 1 "git hook 語法錯誤 → 點名" ".githooks/sample-hook 語法錯誤"
 
-[ "$fail" = 0 ] && echo "[hooks-wiring-lint-test] 全部通過" || exit 1
+[ "$fail" = 0 ] && echo "[hooks-wiring-lint-test] 全部通過${skipped:+（略過 ${skipped} 條，見上面「略過」那幾行）}" || exit 1

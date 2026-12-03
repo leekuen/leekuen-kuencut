@@ -23,6 +23,8 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"
 fail=0
 err() { echo "[worktree-clean-rescue-test] ✗ $1" >&2; fail=1; }
 ok() { echo "[worktree-clean-rescue-test] ✓ $1"; }
+skipped=""
+skip() { echo "[worktree-clean-rescue-test] - 略過：$1"; skipped=$((skipped + 1)); }
 # has <整段文字> <要找的字>：不用「echo | grep -q」——開了 pipefail，grep 找到就先走，前面那一段會被當成失敗
 has() { case "$1" in *"$2"*) return 0 ;; esac; return 1; }
 
@@ -103,6 +105,12 @@ touch -t 202001010000 "$C/discussions/older.md"
 echo x > "$C/.ui-design-ok.abc"; echo x > "$C/.mockup-text-ok.abc"
 echo x > "$C/ui-design-override"; echo x > "$C/hotfix-override"; echo x > "$C/git-scope-override"
 ln -s demos/a.html "$C/link-to-a"
+# Windows（Git Bash）的 ln -s 預設是複製一份、不是連結：做不出符號連結就拿掉它，略過連結那兩條並講出來
+LINK=link-to-a
+if [ ! -L "$C/link-to-a" ]; then
+  rm -f "$C/link-to-a"; LINK=""
+  skip "符號連結不搶救、摘要列數量（這台機器做不出符號連結，例如 Windows）"
+fi
 out=$(clean T1)
 [ ! -d "$WT/T1" ] && ok "有 cache/ 的工作區照樣收得掉" || err "T1 沒被收：$out"
 D=$(rescued_of T1)
@@ -112,15 +120,17 @@ if [ -n "$D" ]; then
     && ok "中文與空白路徑的檔完整搶救" || err "demos 內容不對"
   [ -f "$D/discussions/只在工作區.md" ] && ok "discussions 也在完整備份裡" || err "備份缺 discussions"
   bad=""
-  for f in .ui-design-ok.abc .mockup-text-ok.abc ui-design-override hotfix-override git-scope-override link-to-a; do
+  for f in .ui-design-ok.abc .mockup-text-ok.abc ui-design-override hotfix-override git-scope-override $LINK; do
     [ -e "$D/$f" ] || [ -L "$D/$f" ] && bad="$bad $f"
   done
-  [ -z "$bad" ] && ok "排除清單的檔（hook 旗標）與符號連結沒被搶救" || err "不該搶救的被收了：$bad"
+  [ -z "$bad" ] && ok "排除清單的檔（hook 旗標）${LINK:+與符號連結}沒被搶救" || err "不該搶救的被收了：$bad"
 fi
 [ "$(cat "$R/cache/discussions/只在工作區.md" 2>/dev/null)" = new ] && ok "discussions 只在工作區裡的檔複製回主目錄" || err "主目錄沒有 discussions/只在工作區.md"
 [ "$(cat "$R/cache/discussions/conf.md")" = main ] && ok "同名不同內容不覆蓋主目錄那份" || err "conf.md 被覆蓋了"
 has "$out" 'conf.md' && has "$out" '工作區裡那份比較新' && ok "摘要列出衝突並註明工作區裡比較新" || err "摘要沒列 conf.md 或沒註明新舊：$out"
-has "$out" '1 個符號連結' && ok "符號連結沒搶救、摘要有列數量" || err "摘要沒列符號連結：$out"
+if [ -n "$LINK" ]; then
+  has "$out" '1 個符號連結' && ok "符號連結沒搶救、摘要有列數量" || err "摘要沒列符號連結：$out"
+fi
 has "$out" '工作區裡那份比較舊' && ok "工作區裡比較舊的同名檔也註明比較舊" || err "沒註明比較舊：$out"
 [ -z "$(ls -A "$R/cache/rescued" | grep '^\.mark-')" ] && ok "標記檔用完就刪" || err "標記檔殘留"
 
@@ -135,10 +145,18 @@ has_branch feature/T3 && err "T3 已合進 stage，分支應一併刪除：$out3
 # ── 3. 搶救失敗 → 工作區不能收 ─────────────────────────────────────
 newwt T4; mkdir -p "$WT/T4/cache"; echo precious > "$WT/T4/cache/p.html"
 mkdir -p "$R/cache/rescued"; chmod 555 "$R/cache/rescued"
-out=$(clean T4)
-chmod 755 "$R/cache/rescued"
-{ [ -d "$WT/T4" ] && [ "$(cat "$WT/T4/cache/p.html")" = precious ]; } && ok "搶救失敗（目的地不可寫）時工作區與 cache/ 都留著" || err "搶救失敗卻收了工作區：$out"
-has "$out" '搶救 cache/ 失敗' && ok "失敗原因有印" || err "沒印失敗原因：$out"
+# Windows（Git Bash）的 chmod 555 擋不住寫入：寫得進去就做不出「目的地不可寫」，略過這兩條並講出來
+# （T4 照樣收，後面「重試後搶救成功」那條拿的是這次的備份）
+if ( : > "$R/cache/rescued/.probe" ) 2>/dev/null; then
+  rm -f "$R/cache/rescued/.probe"; chmod 755 "$R/cache/rescued"
+  out=$(clean T4)
+  skip "搶救失敗（目的地不可寫）時不收、印失敗原因（這台機器的 chmod 555 擋不住寫入，例如 Windows）"
+else
+  out=$(clean T4)
+  chmod 755 "$R/cache/rescued"
+  { [ -d "$WT/T4" ] && [ "$(cat "$WT/T4/cache/p.html")" = precious ]; } && ok "搶救失敗（目的地不可寫）時工作區與 cache/ 都留著" || err "搶救失敗卻收了工作區：$out"
+  has "$out" '搶救 cache/ 失敗' && ok "失敗原因有印" || err "沒印失敗原因：$out"
+fi
 
 # ── 4. 搶救期間檔案被動 → 工作區不能收 ─────────────────────────────
 newwt T5; mkdir -p "$WT/T5/cache"; echo v1 > "$WT/T5/cache/f.html"
@@ -299,4 +317,4 @@ out=$( cd "$P" && bash scripts/worktree-clean.sh on-stage 2>&1 )
 { [ ! -d "$P/.claude/worktrees/on-stage" ] && has "$out" '分支 stage 已釋放'; } && ok "收掉佔著 stage 的工作區：分支釋放出來" || err "佔著 stage 的工作區沒收掉，或沒講分支已釋放：$out"
 git -C "$P" show-ref --verify --quiet refs/heads/stage && ok "收掉佔著 stage 的工作區後，stage 分支本身還在" || err "stage 分支被刪了：$out"
 
-[ "$fail" = 0 ] && echo "[worktree-clean-rescue-test] OK" || { echo "[worktree-clean-rescue-test] FAILED"; exit 1; }
+[ "$fail" = 0 ] && echo "[worktree-clean-rescue-test] OK${skipped:+（略過 ${skipped} 條，見上面「略過」那幾行）}" || { echo "[worktree-clean-rescue-test] FAILED"; exit 1; }

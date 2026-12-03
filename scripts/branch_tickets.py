@@ -30,6 +30,12 @@ import subprocess
 import sys
 from collections import defaultdict
 
+# Windows：Python 的預設編碼是系統碼頁（例：cp950），讀 git 的 UTF-8 輸出會炸、印中文也會變亂碼。
+# 輸出一律用 UTF-8；git 的輸出也指定用 UTF-8 解（模板內補的，Windows 實測）。
+for _s in (sys.stdout, sys.stderr):
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8")
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # 票檔名的前綴：大寫字母開頭、共 2~8 個大寫字母／數字（例 TK、AMY2）
 TICKET_FILE_RE = re.compile(r"^(?:tickets/)?([A-Z][A-Z0-9]{1,7})-\d+-")
@@ -39,7 +45,7 @@ RANGE_MAX = 20
 
 def git(*args, check=True):
     r = subprocess.run(["git", "-C", ROOT, "-c", "core.quotePath=false", *args],
-                       capture_output=True, text=True)
+                       capture_output=True, text=True, encoding="utf-8")
     if check and r.returncode != 0:
         sys.exit(f"[branch-tickets] git {' '.join(args)} 失敗：{r.stderr.strip()}")
     return r.stdout
@@ -51,7 +57,7 @@ def stage_base():
     if env:
         return env
     for ref, name in (("refs/remotes/origin/stage", "origin/stage"), ("refs/heads/stage", "stage")):
-        r = subprocess.run(["git", "-C", ROOT, "rev-parse", "--verify", "-q", ref], capture_output=True, text=True)
+        r = subprocess.run(["git", "-C", ROOT, "rev-parse", "--verify", "-q", ref], capture_output=True, text=True, encoding="utf-8")
         if r.returncode == 0:
             return name
     return "origin/stage"   # 兩個都沒有：照原樣比下去，讓 git 的錯誤訊息講清楚缺哪一個

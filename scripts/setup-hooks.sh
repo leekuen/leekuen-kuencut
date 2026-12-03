@@ -51,6 +51,15 @@ enable() {
   exit 1
 }
 
+# canon <資料夾>：實際路徑。Windows（Git Bash）上同一個資料夾有 /tmp/…、/c/…、C:/… 幾種寫法，
+# 有 cygpath 就統一成 C:/… 再比
+canon() {
+  local p
+  p="$(cd "$1" 2>/dev/null && pwd -P)" || return 0
+  command -v cygpath >/dev/null 2>&1 && p="$(cygpath -m "$p")"
+  printf '%s' "$p"
+}
+
 current="$(git config --get core.hooksPath 2>/dev/null || true)"
 
 if [ -z "${current}" ]; then
@@ -63,17 +72,19 @@ else
   # 相對路徑是相對於工作樹最上層；--type=path 會把開頭的 ~ 展開
   expanded="$(git config --type=path --get core.hooksPath 2>/dev/null || true)"
   [ -n "${expanded}" ] || expanded="${current}"
+  # 絕對路徑：/ 開頭，或 Windows 的 C:/…、C:\…（git 在 Windows 上存的是這種；當成相對路徑的話，
+  # 存在的資料夾會被判成不存在、安靜蓋掉——模板內補的，Windows Git Bash 實測）
   case "${expanded}" in
-    /*) target="${expanded}" ;;
+    /*|[A-Za-z]:[/\\]*) target="${expanded}" ;;
     *) target="${ROOT}/${expanded}" ;;
   esac
   if [ ! -d "${target}" ]; then
     enable
     echo "[hooks] core.hooksPath 原本是「${current}」，但那個資料夾不存在（等於所有 hook 都沒在跑）——已改成 ${WANT}。"
-  elif [ "$(cd "${target}" 2>/dev/null && pwd -P)" = "${ROOT}/${WANT}" ]; then
+  elif [ "$(canon "${target}")" = "$(canon "${ROOT}/${WANT}")" ]; then
     enable
     case "${expanded}" in
-      /*) echo "[hooks] core.hooksPath 原本是「${current}」——就是這一棵的 ${WANT}，但寫成固定路徑，別的工作區會全部跑這一棵的版本；已改成相對路徑 ${WANT}。" ;;
+      /*|[A-Za-z]:[/\\]*) echo "[hooks] core.hooksPath 原本是「${current}」——就是這一棵的 ${WANT}，但寫成固定路徑，別的工作區會全部跑這一棵的版本；已改成相對路徑 ${WANT}。" ;;
       *) echo "[hooks] core.hooksPath 原本是「${current}」——跟 ${WANT} 是同一個資料夾，已統一寫成 ${WANT}。" ;;
     esac
   else
