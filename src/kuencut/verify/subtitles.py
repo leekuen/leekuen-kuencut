@@ -24,6 +24,7 @@ UNHEARD = "subtitle_unheard"
 DEFAULT_THRESHOLD = 0.1  # 秒；使用者定的門檻
 TEXT_MIN_RATIO = 0.6  # 對得上的字少於六成 → 算「字不一樣」
 HOP = 0.01  # 音量包絡每格秒數（media.energy_envelope 的 hop）
+ONSET_NEAR = 0.8  # 字幕開始處的開口，離逐字稿標的字這麼近以內，算同一個開口
 
 
 def _t2s():
@@ -207,6 +208,7 @@ def _fix(el: EditList, ref: SubRef, onset_frames: int) -> dict | None:
 def check(el: EditList, words: list[Word], envelope: list[float] | None = None,
           threshold: float = DEFAULT_THRESHOLD) -> list[Issue]:
     issues: list[Issue] = []
+    onsets = [x for x, _q in _transitions(envelope)] if envelope else []
     for m in align(el, words, envelope):
         r = m.ref
         at = el.frames_to_seconds(r.start)
@@ -229,6 +231,10 @@ def check(el: EditList, words: list[Word], envelope: list[float] | None = None,
         onset_frames = el.seconds_to_frames(m.onset)  # 對齊到格：講出來的秒數＝修正實際移動的量
         drift = el.frames_to_seconds(r.start - onset_frames)
         if abs(drift) <= threshold + 1e-9:
+            continue
+        # 字幕開始那一刻剛好有真的「安靜 → 出聲」，而且離聽到的那個字不遠：是這句的開口，
+        # 只是逐字稿把字的時間標偏了（LK-06 用真實口播實測，這種誤報佔了一大半）
+        if any(abs(x - at) <= threshold and abs(x - m.onset) <= ONSET_NEAR for x in onsets):
             continue
         later = drift > 0
         fix = _fix(el, r, onset_frames)

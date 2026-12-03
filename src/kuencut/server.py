@@ -20,12 +20,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from kuencut import claude_cli, cutting, footage, jobs, media, projects, script_room, verify_export_api
+from kuencut import claude_cli, cutting, footage, jobs, media, projects, script_room, verify_export_api, versions_api
 from kuencut.jsonfile import FormatError
 
 UI_DIR = Path(__file__).parent / "ui"
 MAX_BODY = 512 * 1024  # 腳本表整張送回來存，要留夠
-MEDIA_DIRS = ("cut", footage.MEDIA_DIR)  # 畫面只拿得到專案裡這兩個資料夾的檔（預覽、試聽片段、工作檔）
+MEDIA_DIRS = ("cut", footage.MEDIA_DIR, "versions")  # 畫面只拿得到專案裡這幾個資料夾的檔（預覽、試聽片段、工作檔、版本預覽）
 FRIENDLY = (footage.FootageError, cutting.CutError, media.MediaError, FormatError, projects.ProjectError,
             script_room.ScriptError)
 
@@ -146,7 +146,8 @@ def make_handler(app: App):
                         if job is None:
                             return self._error(HTTPStatus.NOT_FOUND, "找不到這件工作")
                         return self._json(HTTPStatus.OK, {"job": job.to_json()})
-                    handled = verify_export_api.handle_get(app, path, url.query)  # LK-05／LK-07
+                    handled = (versions_api.handle_get(app, path, url.query)  # LK-06
+                               or verify_export_api.handle_get(app, path, url.query))  # LK-05／LK-07
                     if handled:
                         return self._json(*handled)
                 except FRIENDLY as exc:
@@ -248,7 +249,8 @@ def make_handler(app: App):
                         return self._error(HTTPStatus.BAD_REQUEST, "請先輸入一句話")
                     reply = claude_cli.ask(message, cwd=app.home or projects.app_home(), runner=app.claude_runner)
                     return self._json(HTTPStatus.OK, {"reply": reply})
-                handled = verify_export_api.handle_post(app, path, body)  # LK-05／LK-07
+                handled = (versions_api.handle_post(app, path, body)  # LK-06
+                           or verify_export_api.handle_post(app, path, body))  # LK-05／LK-07
                 if handled:
                     return self._json(*handled)
             except FRIENDLY as exc:

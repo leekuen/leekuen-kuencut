@@ -50,6 +50,19 @@ class CutError(Exception):
     """給使用者看的白話錯誤。"""
 
 
+@dataclass(frozen=True)
+class Pacing:
+    """節奏：停頓多長才剪、有把握直接剪的長度、每句講完後多留的氣口。LK-06 的版本用不同的節奏。"""
+
+    max_pause: float = MAX_PAUSE
+    sure_pause: float = SURE_PAUSE
+    row_tail: float = 0.0  # 每一列最後一個字講完後，多留幾秒（不超過下一個字）
+    use_habits: bool = True  # 照個人習慣留下比較短的停頓
+
+
+DEFAULT_PACING = Pacing()
+
+
 # ── 存檔：這支片的選擇、個人習慣 ──
 
 
@@ -161,7 +174,8 @@ def choose_take(takes: list[dict], habits: dict) -> tuple[int, bool]:
 
 
 def plan(sheet: ScriptSheet, data: dict, words: dict[str, list[transcribe.Word]], dbs: dict[str, np.ndarray],
-         choices: dict, habits: dict) -> Plan:
+         choices: dict, habits: dict, pacing: Pacing = DEFAULT_PACING, first_row: int | None = None) -> Plan:
+    """first_row：把這一列搬到最前面當開場（LK-06），其他照腳本表順序。"""
     pieces: list[Piece] = []
     reviews: list[Review] = []
     skipped: list[dict] = []
@@ -169,8 +183,9 @@ def plan(sheet: ScriptSheet, data: dict, words: dict[str, list[transcribe.Word]]
     tstats = {"rows_with_retakes": 0, "sure": 0, "unsure": 0}
     names = {it["id"]: it["name"] for it in data.get("items", [])}
     kept_gaps = habits.get("kept_pause_gaps") or []
-    habit_keep_below = statistics.median(kept_gaps) if len(kept_gaps) >= 3 else 0.0
-    for r in sheet.rows:
+    habit_keep_below = statistics.median(kept_gaps) if len(kept_gaps) >= 3 and pacing.use_habits else 0.0
+    rows = sorted(sheet.rows, key=lambda r: r.row != first_row) if first_row is not None else sheet.rows
+    for r in rows:
         if not r.line.strip():
             continue
         key = str(r.row)
@@ -213,7 +228,7 @@ def plan(sheet: ScriptSheet, data: dict, words: dict[str, list[transcribe.Word]]
         cur = Piece(src, r.row, max(before, ws[first].start - PRE_PAD), 0.0, [first])
         for i in range(first, last):
             gap = ws[i + 1].start - ws[i].end
-            if gap <= MAX_PAUSE:
+            if gap <= pacing.max_pause:
                 cur.words.append(i + 1)
                 continue
             pstats["total"] += 1
@@ -222,7 +237,7 @@ def plan(sheet: ScriptSheet, data: dict, words: dict[str, list[transcribe.Word]]
                 pstats["has_sound"] += 1
                 cur.words.append(i + 1)
                 continue
-            sure_pause = gap >= SURE_PAUSE
+            sure_pause = gap >= pacing.sure_pause
             keep = pid in choices["keep_pauses"] or (
                 pid not in choices["cut_pauses"] and gap < habit_keep_below)
             if not sure_pause:
@@ -248,7 +263,8 @@ def plan(sheet: ScriptSheet, data: dict, words: dict[str, list[transcribe.Word]]
             cur.end = end
             pieces.append(cur)
             cur = Piece(src, r.row, nxt, 0.0, [i + 1])
-        cur.end = min(_tail(voice, ws[last].end, min(after, ws[last].end + TAIL_EXTEND)) + POST_PAD, after)
+        cur.end = min(_tail(voice, ws[last].end, min(after, ws[last].end + TAIL_EXTEND)) + POST_PAD + pacing.row_tail,
+                      after)
         cur.end = max(cur.end, ws[last].end)
         pieces.append(cur)
     pstats["saved"] = round(pstats["saved"], 1)
@@ -403,39 +419,12 @@ def build(folder: Path, progress=None, home: Path | None = None, render_preview:
 
     folder = Path(folder)
     progress = progress or (lambda msg, frac: None)
-    sheet = footage.read_sheet(folder)
-    if sheet is None:
-        raise CutError("還沒有腳本表，先完成腳本再剪")
-    data = footage.load(folder)
-    narr_items = {it["id"]: it for it in data["items"] if it.get("kind") == "narration" and it.get("transcript")}
-    if not narr_items:
-        raise CutError("還沒有口播素材，先到「素材」匯入")
     progress("讀逐字稿與聲音", 0.02)
-    words = footage.narration_words(folder, data)
-    dbs = {sid: media.energy_db(media.read_audio(folder / narr_items[sid]["working"])) for sid in words}
-    cut = load_cut(folder)
-    habits = load_habits(home)
+    inp = load_inputs(folder, home)
+    sheet = inp.sheet
     progress("決定剪點", 0.1)
-    pl = plan(sheet, data, words, dbs, cut["choices"], habits)
-    if not pl.pieces:
-        raise CutError("腳本表的句子一句都沒對到口播，沒辦法剪。先到「素材」看齊全檢查")
-    paths = {sid: it["working"] for sid, it in narr_items.items()}
-    frames = {sid: int(it["probe"]["duration"] * FPS_NUM / FPS_DEN) for sid, it in narr_items.items()}
-    clips = to_clips(pl, paths, frames)
-    subs = make_subtitles(clips, words, sheet, habits["word_map"], cut["choices"]["subs"])
-    extra = broll_clips(sheet, data["items"], clips, folder)
-    el = edit_list.EditList(fps_num=FPS_NUM, fps_den=FPS_DEN, width=WIDTH, height=HEIGHT)
-    for i, c in enumerate(clips):
-        el.clips.append(edit_list.Clip(
-            id=f"n{i + 1:03d}", track="narration", source=c["source"], source_in=c["source_in"],
-            source_out=c["source_out"], timeline_in=c["timeline_in"], script_row=c["row"],
-            subtitles=[edit_list.Subtitle(s["text"], s["start"], s["end"]) for s in subs.get(i, [])],
-        ))
-    for i, b in enumerate(extra):
-        el.clips.append(edit_list.Clip(
-            id=f"{'b' if b['track'] == 'broll' else 'p'}{i + 1:03d}", track=b["track"], source=b["source"],
-            source_in=b["source_in"], source_out=b["source_out"], timeline_in=b["timeline_in"], script_row=b["row"],
-        ))
+    el, pl, clips, subs = assemble(inp)
+    paths = inp.paths
     edit_list.save(el, folder / edit_list.FILENAME)
     total = clips[-1]["timeline_in"] + clips[-1]["source_out"] - clips[-1]["source_in"]
     cue_list = [{"clip": i, **s} for i, ss in subs.items() for s in ss]
@@ -459,6 +448,62 @@ def build(folder: Path, progress=None, home: Path | None = None, render_preview:
     _advance_stage(folder)
     progress("完成", 1.0)
     return result
+
+
+@dataclass
+class Inputs:
+    """剪輯要用的材料：腳本表、素材清單、逐字稿、聲音大小、這支片的選擇、個人習慣。"""
+
+    folder: Path
+    sheet: ScriptSheet
+    data: dict
+    words: dict[str, list[transcribe.Word]]
+    dbs: dict[str, np.ndarray]
+    cut: dict
+    habits: dict
+    paths: dict[str, str]  # 口播素材代號 → 工作檔
+    frames: dict[str, int]
+
+
+def load_inputs(folder: Path, home: Path | None = None) -> Inputs:
+    folder = Path(folder)
+    sheet = footage.read_sheet(folder)
+    if sheet is None:
+        raise CutError("還沒有腳本表，先完成腳本再剪")
+    data = footage.load(folder)
+    narr_items = {it["id"]: it for it in data["items"] if it.get("kind") == "narration" and it.get("transcript")}
+    if not narr_items:
+        raise CutError("還沒有口播素材，先到「素材」匯入")
+    words = footage.narration_words(folder, data)
+    dbs = {sid: media.energy_db(media.read_audio(folder / narr_items[sid]["working"])) for sid in words}
+    return Inputs(
+        folder=folder, sheet=sheet, data=data, words=words, dbs=dbs, cut=load_cut(folder), habits=load_habits(home),
+        paths={sid: it["working"] for sid, it in narr_items.items()},
+        frames={sid: int(it["probe"]["duration"] * FPS_NUM / FPS_DEN) for sid, it in narr_items.items()},
+    )
+
+
+def assemble(inp: Inputs, pacing: Pacing = DEFAULT_PACING, first_row: int | None = None):
+    """照節奏與開場排出一份剪輯清單（還沒存檔）。回傳 (剪輯清單, 規劃, 口播段, 字幕)。"""
+    pl = plan(inp.sheet, inp.data, inp.words, inp.dbs, inp.cut["choices"], inp.habits, pacing, first_row)
+    if not pl.pieces:
+        raise CutError("腳本表的句子一句都沒對到口播，沒辦法剪。先到「素材」看齊全檢查")
+    clips = to_clips(pl, inp.paths, inp.frames)
+    subs = make_subtitles(clips, inp.words, inp.sheet, inp.habits["word_map"], inp.cut["choices"]["subs"])
+    extra = broll_clips(inp.sheet, inp.data["items"], clips, inp.folder)
+    el = edit_list.EditList(fps_num=FPS_NUM, fps_den=FPS_DEN, width=WIDTH, height=HEIGHT)
+    for i, c in enumerate(clips):
+        el.clips.append(edit_list.Clip(
+            id=f"n{i + 1:03d}", track="narration", source=c["source"], source_in=c["source_in"],
+            source_out=c["source_out"], timeline_in=c["timeline_in"], script_row=c["row"],
+            subtitles=[edit_list.Subtitle(s["text"], s["start"], s["end"]) for s in subs.get(i, [])],
+        ))
+    for i, b in enumerate(extra):
+        el.clips.append(edit_list.Clip(
+            id=f"{'b' if b['track'] == 'broll' else 'p'}{i + 1:03d}", track=b["track"], source=b["source"],
+            source_in=b["source_in"], source_out=b["source_out"], timeline_in=b["timeline_in"], script_row=b["row"],
+        ))
+    return el, pl, clips, subs
 
 
 def _row_summary(sheet: ScriptSheet, clips: list[dict], subs: dict[int, list[dict]]) -> list[dict]:

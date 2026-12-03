@@ -6,6 +6,7 @@
   <title>kuencut</title>
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="verify.css">
+  <link rel="stylesheet" href="versions.css">
 </head>
 <body>
   <header class="topbar">
@@ -75,6 +76,7 @@
       <button type="button" role="tab" id="tab-footage" aria-controls="panel-footage" aria-selected="false" tabindex="-1">素材</button>
       <button type="button" role="tab" id="tab-cut" aria-controls="panel-cut" aria-selected="false" tabindex="-1">剪輯</button>
       <button type="button" role="tab" id="tab-verify" aria-controls="panel-verify" aria-selected="false" tabindex="-1">驗證與輸出</button>
+      <button type="button" role="tab" id="tab-versions" aria-controls="panel-versions" aria-selected="false" tabindex="-1">版本與 mp4</button>
     </div>
 
     <div id="panel-script" role="tabpanel" aria-labelledby="tab-script">
@@ -253,6 +255,32 @@
       </div>
     </section>
     </div>
+
+    <!-- 多版本與輸出 mp4（LK-06，versions.js） -->
+    <section class="card work-panel" id="panel-versions" role="tabpanel" aria-labelledby="tab-versions" hidden>
+      <div class="card-head">
+        <h2>版本</h2>
+        <button type="button" class="btn btn-primary" id="btn-versions" hidden>產生版本</button>
+      </div>
+      <p id="versions-loading" class="muted">載入中…</p>
+      <div id="versions-job" class="job" hidden>
+        <p class="job-label"><span id="versions-job-label"></span> <span id="versions-job-pct" class="muted"></span></p>
+        <progress id="versions-job-bar" max="1" value="0"></progress>
+      </div>
+      <p id="versions-busy" class="status status-loading" role="status" hidden></p>
+      <p id="versions-error" class="alert" hidden></p>
+      <p id="versions-stale" class="notice-warn" hidden>⚠ 「剪輯」頁在產生版本之後又剪過，這些版本還是舊的剪輯，請重新產生。</p>
+      <p id="versions-claude" class="notice-warn" hidden></p>
+      <div id="versions-no-cut" class="empty" hidden>
+        <p class="empty-title">還沒有剪輯結果</p>
+        <p class="muted">先到「剪輯」剪好一版，再回來做版本。</p>
+      </div>
+      <div id="versions-empty" class="empty" hidden>
+        <p class="empty-title">還沒有版本</p>
+        <p class="muted">按「產生版本」，用同樣的內容做出開場、節奏、字幕樣式不同的 3 個版本，各自驗證好讓你比較（約 3～5 分鐘）。</p>
+      </div>
+      <div id="versions-grid" class="versions-grid" hidden></div>
+    </section>
   </main>
 
   <dialog id="dlg-new" aria-labelledby="dlg-new-title">
@@ -334,8 +362,18 @@
     </div>
   </dialog>
 
+  <dialog id="dlg-regen" aria-labelledby="dlg-regen-title">
+    <h2 id="dlg-regen-title">重新產生版本？</h2>
+    <p>重新產生會換掉 A、B、C 三個版本，在卡片上按過的修正也會不見，大約要 3～5 分鐘。</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" id="btn-regen-back">先不要</button>
+      <button type="button" class="btn btn-primary" id="btn-regen-go">重新產生</button>
+    </div>
+  </dialog>
+
   <script src="app.js"></script>
   <script src="work.js"></script>
   <script src="verify.js"></script>
+  <script src="versions.js"></script>
 </body>
 </html>
