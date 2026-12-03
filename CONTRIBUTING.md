@@ -8,8 +8,7 @@
 
 | 分支 | 對應 | 部署 |
 |------|------|------|
-| `stage` | 預設整合分支 | 無（本機工具，不部署） |
-| `prod` | 正式環境 | 一般是把驗過的 `stage` merge 進來 |
+| `stage` | 唯一的主分支＝正式版（kuencut 沒有 `prod`，見下方說明） | 無（本機工具，不部署） |
 | `feature/*`、`fix/*` | 你的工作分支（各自在自己的工作區） | 不部署；合回 `stage` |
 
 流程：
@@ -21,11 +20,14 @@ make worktree n=<票號>（從最新 origin/stage 開 feature/<票號> 到自己
    → 合流前跑 make confirm-lint 與 make walkthrough-lint
    → 合回 stage（在主目錄 merge，同一次把變更寫進 docs/SPEC.md；走網頁 PR 合併的專案，
      SPEC 那一筆在要按合併前補進 PR 的最後一個 commit——網頁上合併不會跑本機的 pre-push，兩項檢查要自己先跑）
-   → 實機驗收
-   → 驗過後把 stage merge 進 prod
+   → 實機驗收（在主目錄用 stage 的程式實跑走查＝驗收）
 ```
 
-> ⚠️ 別直接 push 到 `prod`；進 `stage`/`prod` 與部署都是對外動作，先取得使用者確認。
+> **kuencut 沒有 `prod`**（v6.0.0）：這是本機工具、沒有正式網站，所以「先進 stage、再把 stage 併進 prod」兩段式拿掉——
+> 票做完、使用者同意後併進 `stage` 就是上線，`stage` 就是正式版。不要建 `prod` 分支；框架文件裡「推 prod／上 prod 前」那一步
+> （含 `make confirm-lint-prod`）在本專案不會發生。
+
+> ⚠️ 進 `stage` 是對外動作，先取得使用者確認。
 > push 前先 `git pull --rebase origin <分支>`（`scripts/git-sync-gate-hook.sh` 機制化強制）。
 > 主目錄固定停在 `stage`、只做合流；不要在主目錄開發或 `checkout -b`（同一棵工作樹被兩條 session 寫會互相掃掉未提交的工作）。
 
@@ -65,7 +67,7 @@ test: 補並發測試
 - [ ] 多介面專案：API 契約變動時所有介面都同步更新，除非明確只改單一平台。
 - [ ] 對照 [docs/PRINCIPLES.md](docs/PRINCIPLES.md) 的落地清單（並發 / idempotency / N+1 / 權限 / 遷移安全性）。
 - [ ] 沒有 commit 任何 env 實檔、祕密或備份檔。
-- [ ] 合流前：`make confirm-lint`（票的〈條件確認〉〈數字口徑〉確認了沒）、`make walkthrough-lint`（走查紀錄交代齊了沒）；上 `prod` 前：`make confirm-lint-prod t="<票號…>"`。
+- [ ] 合流前：`make confirm-lint`（票的〈條件確認〉〈數字口徑〉確認了沒）、`make walkthrough-lint`（走查紀錄交代齊了沒）。（kuencut 沒有 `prod`，不用 `make confirm-lint-prod`。）
 
 PR 說明建議寫清楚：改了什麼、為什麼、各介面處理結果、跑過哪些檢查。
 

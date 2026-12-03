@@ -31,6 +31,10 @@ EOF
   if [ -f .template-uninitialized ]; then
     echo "（模板尚未初始化：setup 精靈做到一半就接著做完，不要重頭歡迎一次。）"
   fi
+  # 壓縮＝對話已經很長：手上這件做完要提醒換新 session（v5.1.0，AGENTS.md「分支與出貨流程」第 8 步）
+  if [ "$SOURCE" = "compact" ]; then
+    echo "（對話已長到被壓縮：手上這件做完，照 AGENTS.md「分支與出貨流程」第 8 步提醒使用者開新 session（只提醒不擋；他已說在這裡繼續、或選了依序做的，不再勸）。）"
+  fi
   echo "=== 專案即時狀態 ==="
   ./scripts/agent-status.sh
   exit 0

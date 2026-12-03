@@ -26,7 +26,7 @@ VibeCoding 常見的坑：agent 假設需求就動工、改 A 壞 B 沒人發現
 | **每次變更留痕** | 框架規則變更記 `docs/FRAMEWORK.md`（帶版號），功能變更記票與 SPEC |
 | **開場簡報**（hook 強制） | 每個新對話自動報告專案現況與平行現場，不用問「上次做到哪」 |
 | **票先問清楚再動工** | 票裡有〈逼問紀錄〉、〈條件確認〉（每條篩選條件符合幾筆、擋掉幾筆，要使用者點頭）、〈數字口徑〉（報表的數字怎麼算）、〈這次可能會弄壞什麼〉（W 編號，每一條都要交代驗過沒） |
-| **合流前、上線前的檢查** | `make confirm-lint`／`make walkthrough-lint` 查條件確認了沒、W 編號交代了沒；`make confirm-lint-prod` 上 prod 前再查一次 |
+| **合流前、上線前的檢查** | `make confirm-lint`／`make walkthrough-lint` 查條件確認了沒、W 編號交代了沒（kuencut 沒有 `prod`：併進 `stage` 就是上線，`make confirm-lint-prod` 用不到） |
 | **檢查不會假綠** | 檢查輸出接 `\| tail` 這類管線會把失敗吞掉，hook 直接擋；框架自己的每一道閘門都有測試，且用突變測試（故意改壞看測試會不會紅）驗過 |
 | **選用的 git hooks** | `make hooks` 啟用：commit 前擋衝突標記、推 `stage`／`prod` 前跑本機關卡、開發分支 commit 後自動推（讓別條 session 取號時看得到） |
 
@@ -88,7 +88,6 @@ make ticket-handoff to=TK-12 t="TK-12 TK-14"   # 把票搬進開發工作區並�
 python3 scripts/branch_tickets.py <分支> <票號…>  # 這條分支會帶上哪幾張別人的票
 make check                          # 跑所有檢查（= CI），輸出不要接管線
 make confirm-lint / walkthrough-lint   # 合流 stage 前
-make confirm-lint-prod t="TK-12"    # 上 prod 前
 make next-framework-version         # 框架版號取號（level=patch｜major）
 make hooks                          # 啟用選用的 git hooks（每個 clone 一次）
 make help                           # 列出所有指令
@@ -127,6 +126,7 @@ make help                           # 列出所有指令
 
 開發一律：make worktree n=<票號>（自己的隔離工作區）→ 實作 → make check → 走查
           → 問過使用者 → 在主目錄合流 stage（同一次寫 SPEC）→ 實機驗收 → make worktree-clean
+          → 提醒使用者開新 session 做下一件事
 ```
 
 pm 與 dev **能力相同**（都先開票、共用「分支與出貨流程」），差在使用者是誰與呈現方式。
@@ -154,7 +154,7 @@ pm 與 dev **能力相同**（都先開票、共用「分支與出貨流程」�
 ## 框架規則 30 秒版
 
 1. 新 session 先 team-leader 簡報（無例外）→ 從第一句話判斷入口，判斷不出來才問；
-   恢復／壓縮後接續的對話不算新 session。
+   恢復／壓縮後接續的對話不算新 session；一張票做完，提醒使用者開新 session 再做下一件（只提醒不擋）。
 2. 無票不開發（hook 強制）；PM 開票必問「誰用 / 目的 / 驗收 / 邊界 / 誰看得到誰能改（全新的東西）」；
    開票用 `make new-ticket`（先問遠端再取號，防撞號）。
 3. 票三態：待開發 → 開發中 → 完成（作廢不刪檔）；動工＝領票（標「開發中」＋填 `owner`，
