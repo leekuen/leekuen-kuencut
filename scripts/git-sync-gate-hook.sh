@@ -64,10 +64,19 @@ for t in re.finditer(r'(\()|(\))|(?:^|(?<=[;&|(\s]))cd\s+(' + VAL + r')', cmd[:m
     else:
         steps.append(t.group(3))
 steps += re.findall(r'\s-C\s+(' + VAL + r')', m.group(1))
+# 指令是給 bash 跑的，「絕對路徑」照 bash 的認法：/ 開頭，或 Windows 的 C:\ 、C:/ 開頭。
+# 不用 os.path.isabs：Windows 上的 Python（3.13 起）不把 /c/Users/…、/tmp/… 當絕對路徑，
+# 會把它接在執行目錄後面、量錯那一棵（模板內補的，Windows Git Bash 實測）。
+def isabs(p):
+    return p.startswith("/") or re.match(r"[A-Za-z]:[/\\]", p) is not None
 where = None
 for p in steps:
     p = unquote(p)
-    where = p if os.path.isabs(p) else os.path.join(where or cwd, p)
+    if isabs(p):
+        where = p
+    else:
+        base = where or cwd
+        where = (base.rstrip("/\\") + "/" + p) if base else p
 print("PUSH")
 print((where or "").replace("\n", " "))
 print(cwd.replace("\n", " "))
@@ -75,12 +84,19 @@ PYEOF
 
 # 先把 stdin 讀完再做任何判斷：還沒讀就結束，送資料進來的那一端會收到 broken pipe
 PAYLOAD=$(cat)
-OUT=$(printf '%s' "$PAYLOAD" | python3 -c "$PY" 2>/dev/null || true)
+# tr -d '\r'：Windows 上的 Python 每行印 \r\n，中間那幾行讀回來會多一個 \r，路徑就對不上
+OUT=$(printf '%s' "$PAYLOAD" | python3 -c "$PY" 2>/dev/null | tr -d '\r' || true)
 
 # 不是 git push（或讀不懂的輸入）→ 放行
 case "$OUT" in PUSH*) ;; *) exit 0 ;; esac
 WANT=$(printf '%s\n' "$OUT" | sed -n '2p')   # 指令自己講的地方；沒講就是空的
 CWD=$(printf '%s\n' "$OUT" | sed -n '3p')    # 這條指令的執行目錄
+
+# Windows（Git Bash）：執行目錄是 C:\…、指令裡可能是 /c/… 或兩種接在一起；換成 bash 認得的寫法
+if command -v cygpath >/dev/null 2>&1; then
+  [ -n "$WANT" ] && WANT=$(cygpath -u "$WANT")
+  [ -n "$CWD" ] && CWD=$(cygpath -u "$CWD")
+fi
 
 in_tree() { [ -n "$1" ] && [ -d "$1" ] && git -C "$1" rev-parse --is-inside-work-tree >/dev/null 2>&1; }
 if in_tree "$WANT"; then

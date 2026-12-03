@@ -30,6 +30,14 @@ MAPPED=$(python3 -c "$PAYLOAD" 2>/dev/null || true)
 FILE_PATH=$(printf '%s\n' "$MAPPED" | sed -n '1p')
 SID=$(printf '%s\n' "$MAPPED" | sed -n '2p')
 
+# Windows（Git Bash）：Claude Code 給的路徑是 C:\…（反斜線），這裡算出的 ROOT 卻是 /c/… 或 /tmp/…，
+# 兩邊寫法不同就對不上任何規則、一律放行——不報錯、安靜地什麼都不擋（模板內補的，Windows 實測）。
+# 有 cygpath（只有 Git Bash／MSYS／Cygwin 有）就把兩邊換成同一種 C:/… 寫法再比；macOS／Linux 不受影響。
+if command -v cygpath >/dev/null 2>&1; then
+  ROOT="$(cygpath -m "$ROOT")"
+  [ -n "$FILE_PATH" ] && FILE_PATH="$(cygpath -m "$FILE_PATH")"
+fi
+
 # 拿不到路徑（非檔案類工具）→ 放行
 [ -z "$FILE_PATH" ] && exit 0
 

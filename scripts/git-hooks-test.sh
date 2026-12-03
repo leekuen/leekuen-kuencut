@@ -33,6 +33,7 @@ export TICKET_RULES_SINCE=2025-06-01
 
 fail=0
 T="[git-hooks-test]"
+skipped=""   # Windows 上做不出的情境，略過幾條（最後一行會講）
 err() { echo "${T} ✗ $1" >&2; fail=1; }
 ok() { echo "${T} ✓ $1"; }
 
@@ -642,9 +643,11 @@ said "setup-hooks：已經指到別的、存在的資料夾 → 印出目前的�
 said "setup-hooks：已經指到別的、存在的資料夾 → 印出要換過來的那條指令" "git config core.hooksPath .githooks"
 unsaid "setup-hooks：已經指到別的、存在的資料夾 → 不說成已啟用" "已啟用"
 must git -C "$OT" config core.hooksPath "$TMP/elsewhere-hooks"
+# 比的是 git 存進去的值：Windows（Git Bash）在叫 git 時會把 /tmp/… 換成 C:/…
+before="$(hp "$OT")"
 code=$(setup "$OT")
 check "setup-hooks：已經指到別的、存在的資料夾（固定路徑）→ 結束碼 1" 1 "$code"
-same "setup-hooks：已經指到別的、存在的資料夾（固定路徑）→ 原本的值沒被蓋掉" "$TMP/elsewhere-hooks" "$(hp "$OT")"
+same "setup-hooks：已經指到別的、存在的資料夾（固定路徑）→ 原本的值沒被蓋掉" "$before" "$(hp "$OT")"
 # 指到不存在的資料夾（例：指進一個已經收掉的工作區）→ 等於所有 hook 都沒在跑，改回來
 must git -C "$OT" config core.hooksPath .claude/worktrees/gone/.githooks
 code=$(setup "$OT")
@@ -663,10 +666,15 @@ check "setup-hooks：寫成固定路徑的同一個 .githooks → 結束碼 0" 0
 same "setup-hooks：寫成固定路徑的同一個 .githooks → 改成相對路徑" ".githooks" "$(hp "$OT")"
 said "setup-hooks：寫成固定路徑的同一個 .githooks → 講明改成相對路徑" "已改成相對路徑"
 ln -s "$OT" "$TMP/taken-link"
-must git -C "$OT" config core.hooksPath "$TMP/taken-link/.githooks"
-code=$(setup "$OT")
-check "setup-hooks：經過符號連結指到同一個 .githooks → 結束碼 0" 0 "$code"
-same "setup-hooks：經過符號連結指到同一個 .githooks → 改成相對路徑" ".githooks" "$(hp "$OT")"
+# Windows（Git Bash）的 ln -s 預設是複製一份：做不出符號連結就略過並講出來（模板內補的）
+if [ -L "$TMP/taken-link" ]; then
+  must git -C "$OT" config core.hooksPath "$TMP/taken-link/.githooks"
+  code=$(setup "$OT")
+  check "setup-hooks：經過符號連結指到同一個 .githooks → 結束碼 0" 0 "$code"
+  same "setup-hooks：經過符號連結指到同一個 .githooks → 改成相對路徑" ".githooks" "$(hp "$OT")"
+else
+  skipped=$((skipped + 1)); echo "${T} - 略過：setup-hooks：經過符號連結指到同一個 .githooks（這台機器做不出符號連結，例如 Windows）"
+fi
 must git -C "$OT" config core.hooksPath ./.githooks
 code=$(setup "$OT")
 check "setup-hooks：寫成 ./.githooks → 結束碼 0" 0 "$code"
@@ -731,11 +739,18 @@ if [ "$(id -u)" != 0 ]; then
   mk_tpl "$LK"
   must git -C "$LK" init -q .
   chmod 555 "$LK/.git"
-  code=$(setup "$LK")
-  chmod 755 "$LK/.git"
-  check "setup-hooks：git 設定寫不進去 → 結束碼 1" 1 "$code"
-  said "setup-hooks：git 設定寫不進去 → 講明寫不進去" "寫不進 git 設定"
-  unsaid "setup-hooks：git 設定寫不進去 → 不說成已啟用" "已啟用"
+  # Windows（Git Bash）的 chmod 555 擋不住寫入：寫得進去就做不出這個情境，略過並講出來（模板內補的）
+  if ( : > "$LK/.git/.probe" ) 2>/dev/null; then
+    rm -f "$LK/.git/.probe"
+    chmod 755 "$LK/.git"
+    skipped=$((skipped + 1)); echo "${T} - 略過：setup-hooks：git 設定寫不進去（這台機器的 chmod 555 擋不住寫入，例如 Windows）"
+  else
+    code=$(setup "$LK")
+    chmod 755 "$LK/.git"
+    check "setup-hooks：git 設定寫不進去 → 結束碼 1" 1 "$code"
+    said "setup-hooks：git 設定寫不進去 → 講明寫不進去" "寫不進 git 設定"
+    unsaid "setup-hooks：git 設定寫不進去 → 不說成已啟用" "已啟用"
+  fi
 fi
 
-[ "$fail" = 0 ] && echo "${T} 全部通過" || exit 1
+[ "$fail" = 0 ] && echo "${T} 全部通過${skipped:+（略過 ${skipped} 條，見上面「略過」那幾行）}" || exit 1
