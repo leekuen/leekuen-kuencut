@@ -313,8 +313,8 @@ li{{margin:6px 0}}.note{{background:#fff7e0;border-left:4px solid #e0a800;paddin
 
 <h2>4. 檢查一下</h2>
 <ul>
-<li>從頭播一遍：片段順序、B-roll 出現的位置、字幕，應該和 kuencut 輸出的 mp4 一樣。</li>
-<li>B-roll 在口播上面一層、照片再上面一層；B-roll 本身的聲音沒有帶進來（和 mp4 一樣只有口播的聲音）。</li>
+<li>從頭播一遍：片段順序、B-roll 出現的位置、字幕，應該和你在 kuencut 剪好的一樣。</li>
+<li>B-roll 在口播上面一層、照片再上面一層；B-roll 本身的聲音沒有帶進來（只有口播的聲音）。</li>
 </ul>
 <p>有問題就把 Resolve 的畫面截圖給協助你的人。</p>
 </body></html>

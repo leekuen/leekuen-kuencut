@@ -43,7 +43,8 @@ function renderVerify(st) {
   runLine.hidden = !running;
   if (running) {
     const lead = job.fixed ? "已修正：" + job.fixed + "。重新驗證中——" : "驗證中——";
-    runLine.textContent = "… " + lead + (job.step || "準備中") + "（大約 1～2 分鐘）";
+    // 修正後重新驗證會沿用上次的逐字稿與 Claude 評語，通常幾秒就好；第一次要轉逐字稿、問 Claude
+    runLine.textContent = "… " + lead + (job.step || "準備中") + (job.fixed ? "" : "（大約 1～2 分鐘）");
   }
   showError("verify-error", job.state === "error" ? job.error : "");
   if (job.fixed && job.state === "done" && vWasRunning) vLastFixed = job.fixed;
@@ -63,7 +64,11 @@ function renderReport(r, running) {
   const rule = r.issues.filter((i) => i.source !== "claude").length;
   const claude = r.issues.length - rule;
   const summary = $("verify-summary");
-  if (!r.issues.length) {
+  if (!r.issues.length && r.notes.length) {
+    // 有沒驗到的部分就不能打勾：不然會以為字幕也對過了
+    summary.className = "status status-warn";
+    summary.textContent = `⚠ 驗到的部分沒有問題，但有 ${r.notes.length} 項沒驗到（見最下面）`;
+  } else if (!r.issues.length) {
     summary.className = "status status-ok";
     summary.textContent = "✓ 沒有發現問題";
   } else {
@@ -71,6 +76,7 @@ function renderReport(r, running) {
     const parts = [];
     if (rule) parts.push(`找到 ${rule} 個問題`);
     if (claude) parts.push(`Claude 提了 ${claude} 點建議`);
+    if (r.notes.length) parts.push(`${r.notes.length} 項沒驗到（見最下面）`);
     summary.textContent = "⚠ " + parts.join("，");
   }
   const review = r.review.summary || r.review.error;
@@ -100,8 +106,15 @@ function renderReport(r, running) {
   $("verify-notes-list").replaceChildren(...r.notes.map((n) => el("li", {}, n)));
 }
 
+function hideOldExport() {
+  // 剪輯或字幕要變了：之前輸出的檔案不含這次的修改，收起「已輸出」免得拿舊檔去用
+  $("export-done").hidden = true;
+  lastExport = null;
+}
+
 async function startVerify() {
   stopPoll();
+  hideOldExport();
   vLastFixed = "";
   $("btn-verify").disabled = true;
   showError("verify-error", "");
@@ -116,6 +129,7 @@ async function startVerify() {
 
 async function fixIssue(issue, button) {
   stopPoll();
+  hideOldExport();
   button.disabled = true;
   button.textContent = "修正中…";
   showError("verify-error", "");

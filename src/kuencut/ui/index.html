@@ -104,7 +104,7 @@
         <h2 id="export-title">輸出</h2>
         <button type="button" class="btn btn-secondary" id="btn-resolve">輸出到 Resolve</button>
       </div>
-      <p class="muted small">輸出時間軸檔和字幕檔，在 DaVinci Resolve 匯入後可以繼續細修。</p>
+      <p class="muted small">這裡不會產生影片。輸出的是給剪輯軟體 DaVinci Resolve 打開的時間軸檔和字幕檔，在 Resolve 裡細修完，再從 Resolve 輸出影片。</p>
       <p id="export-error" class="alert" hidden></p>
       <div id="export-done" class="export-done" hidden>
         <p class="status status-ok" role="status">✓ 已輸出到 <span id="export-folder" class="path"></span></p>
@@ -156,7 +156,7 @@
     <p id="remind-text"></p>
     <p class="muted remind-note">要繼續輸出也可以。</p>
     <div class="dialog-actions">
-      <button type="button" class="btn btn-secondary" id="btn-remind-back">回去看問題</button>
+      <button type="button" class="btn btn-secondary" id="btn-remind-back">先不輸出</button>
       <button type="button" class="btn btn-primary" id="btn-remind-go">繼續輸出</button>
     </div>
   </dialog>

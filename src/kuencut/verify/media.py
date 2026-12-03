@@ -130,7 +130,9 @@ def build_cut_audio(project: Path, el: EditList, out_wav: Path) -> list[str]:
         filters.append(f"[{n}:a]aresample={SAMPLE_RATE},pan=mono|c0=c0,adelay={delay}:all=1[a{n}]")
         n += 1
     if n == 0:
-        raise MediaError("剪輯清單裡的口播段都找不到聲音，沒辦法對字幕")
+        if problems:
+            raise MediaError("、".join(problems) + "。請確認素材還在專案資料夾裡，再重新驗證。")
+        raise MediaError("剪輯清單裡沒有口播段，沒辦法對字幕")
     total_s = el.frames_to_seconds(total)
     mix = "".join(f"[a{i}]" for i in range(n))
     filters.append(f"{mix}amix=inputs={n}:normalize=0:duration=longest,apad,atrim=0:{total_s:.6f}[out]")

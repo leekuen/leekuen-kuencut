@@ -130,3 +130,14 @@ def test_json_roundtrip_of_report(tmp_path):
     report.save_report(tmp_path, r)
     assert report.load_report(tmp_path, "edit_list.json") == r
     assert json.loads((tmp_path / "verify" / "edit_list.json").read_text(encoding="utf-8"))["format"] == "kuencut.verify_report"
+
+
+def test_reminder_when_part_was_not_verified(tmp_path):
+    from kuencut.verify import engine
+
+    shutil.copy(SAMPLE, tmp_path / "edit_list.json")
+    r = Report(edit_list="edit_list.json", edit_list_hash=report.file_hash(tmp_path / "edit_list.json"), media="",
+               created="x", duration=1.0, issues=[], review=Review(), notes=["字幕沒有對過：轉逐字稿失敗（…）"])
+    report.save_report(tmp_path, r)
+    rem = engine.export_reminder(tmp_path)
+    assert rem["remind"] and "1 項沒驗到" in rem["message"] and "字幕沒有對過" in rem["message"]

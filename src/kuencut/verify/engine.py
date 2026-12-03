@@ -115,7 +115,8 @@ def run_verification(
             words = cached_transcribe(wav, prompt[:400], cache_dir, transcriber)
         except Exception as exc:  # noqa: BLE001 — 轉逐字稿失敗也要把其他檢查交出去
             words = []
-            notes.append(f"轉逐字稿失敗，這次沒對字幕（{exc}）")
+            hint = str(exc) if "pip install" in str(exc) else "可能少裝了元件，或電腦太忙，重新驗證一次看看"
+            notes.append(f"字幕沒有對過：轉逐字稿失敗（{hint}）")
         envelope = media.energy_envelope(wav)
 
         if words:
@@ -167,10 +168,12 @@ def export_reminder(project: Path, edit_list_name: str = edit_list_fmt.FILENAME)
     if is_stale(Path(project), report):
         return {"remind": True, "state": "stale", "count": len(report.issues),
                 "message": "剪輯在上次驗證之後改過了，上次的驗證結果可能不準。"}
-    if report.issues:
+    if report.issues or report.notes:
         rule = sum(1 for i in report.issues if i.source != "claude")
         claude = len(report.issues) - rule
         parts = ([f"{rule} 個問題"] if rule else []) + ([f"Claude 的 {claude} 點建議"] if claude else [])
-        return {"remind": True, "state": "issues", "count": len(report.issues),
-                "message": f"二次驗證找到的 {'、'.join(parts)}還沒處理。"}
+        msg = f"上次驗證還有 {'、'.join(parts)}。" if parts else ""
+        if report.notes:
+            msg += f"另外有 {len(report.notes)} 項沒驗到（例如：{report.notes[0]}）。"
+        return {"remind": True, "state": "issues", "count": len(report.issues), "message": msg}
     return {"remind": False, "state": "clean", "count": 0, "message": ""}
