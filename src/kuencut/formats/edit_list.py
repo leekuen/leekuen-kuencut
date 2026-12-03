@@ -3,9 +3,9 @@
 存在專案資料夾根目錄的 `edit_list.json`。欄位定義與範例見 `docs/FORMATS.md`；
 範例檔：`kuencut/formats/samples/edit_list.json`。改格式要 bump VERSION 並通知其他條開發線。
 
-時間一律用「格」（整數），不用秒，避免小數誤差：
-- source_in／source_out：素材裡的第幾格到第幾格（含頭不含尾），用素材自己的格率算。
-- timeline_in、字幕 start／end：時間軸上的第幾格，用本檔 fps_num/fps_den 算。
+時間一律用「格」（整數），不用秒，避免小數誤差；所有格數都用本檔 fps_num/fps_den 這個時間軸格率算：
+- source_in／source_out：從素材開頭算第幾格到第幾格（含頭不含尾）；素材格率不同也換算成時間軸格數。
+- timeline_in、字幕 start／end：時間軸上的第幾格。
 - 照片沒有格可言：source_in 寫 0，source_out 寫它在時間軸上要停留的格數。
 """
 

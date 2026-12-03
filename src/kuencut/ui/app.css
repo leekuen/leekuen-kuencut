@@ -1,0 +1,141 @@
+:root {
+  --text: #1f2328;
+  --muted: #57606a;
+  --line: #d8dee4;
+  --bg: #f4f5f7;
+  --card: #ffffff;
+  --primary: #1f5fd6;
+  --primary-hover: #194fb3;
+  --ok: #1a7f37;
+  --ok-bg: #e9f6ec;
+  --bad: #c62828;
+  --bad-bg: #fdecec;
+  --warn: #8a5a00;
+  --warn-bg: #fff6dc;
+  --radius: 10px;
+  font-family: "Microsoft JhengHei UI", "Microsoft JhengHei", "Segoe UI", system-ui, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+h1, h2 { margin: 0; line-height: 1.3; }
+h1 { font-size: 22px; }
+h2 { font-size: 18px; }
+p { margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+
+/* ── 頂列 ── */
+.topbar {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 24px; background: var(--card); border-bottom: 1px solid var(--line);
+}
+.brand { font-weight: 700; font-size: 17px; letter-spacing: .02em; }
+
+/* ── 版面 ── */
+.layout {
+  display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  gap: 20px; padding: 24px; max-width: 1200px; margin: 0 auto; align-items: start;
+}
+.layout-single { grid-template-columns: minmax(0, 1fr); max-width: 820px; }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ── 按鈕 ── */
+.btn {
+  font: inherit; border-radius: 8px; padding: 8px 16px; min-height: 40px; cursor: pointer;
+  border: 1px solid transparent; white-space: nowrap;
+}
+.btn-primary { background: var(--primary); color: #fff; font-weight: 600; }
+.btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+.btn-secondary { background: var(--card); color: var(--text); border-color: #b9c1ca; }
+.btn-secondary:hover:not(:disabled) { background: #f0f2f4; }
+.btn-text { background: none; color: var(--primary); text-decoration: underline; padding: 8px 6px; }
+.btn-small { min-height: 32px; padding: 4px 12px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btn:focus-visible, input:focus-visible, .project-open:focus-visible, .pill:focus-visible {
+  outline: 3px solid #8fb3f5; outline-offset: 2px;
+}
+
+/* ── Claude 狀態膠囊（頂列） ── */
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 14px;
+  border-radius: 999px; padding: 4px 12px; border: 1px solid var(--line); cursor: pointer; background: var(--card);
+}
+.pill-icon { font-weight: 700; }
+.pill-ok { color: var(--ok); background: var(--ok-bg); border-color: #b5dfc0; }
+.pill-bad { color: var(--bad); background: var(--bad-bg); border-color: #f2b8b8; }
+.pill-warn { color: var(--warn); background: var(--warn-bg); border-color: #ecd48f; }
+.pill-loading { color: var(--muted); }
+
+/* ── 狀態與提示 ── */
+.status { font-weight: 600; margin-bottom: 12px; }
+.status-ok { color: var(--ok); }
+.status-bad { color: var(--bad); }
+.status-warn { color: var(--warn); }
+.status-loading { color: var(--muted); font-weight: 400; }
+.alert {
+  color: var(--bad); background: var(--bad-bg); border: 1px solid #f2b8b8; border-radius: 8px;
+  padding: 8px 12px; margin-top: 12px; font-weight: 600;
+}
+.command {
+  display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 8px 8px 8px 12px;
+  background: #f6f8fa; border: 1px solid var(--line); border-radius: 8px;
+}
+.command code { flex: 1; font-family: Consolas, "Cascadia Mono", monospace; font-size: 14px; overflow-wrap: anywhere; }
+
+/* ── 專案清單 ── */
+.empty { padding: 28px 8px; text-align: center; }
+.empty-title { font-weight: 600; font-size: 16px; margin-bottom: 4px; }
+.project-list { list-style: none; margin: 0; padding: 0; }
+.project-list li { border-top: 1px solid var(--line); }
+.project-list li:first-child { border-top: none; }
+.project-open {
+  display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none;
+  border: none; padding: 14px 8px; cursor: pointer; border-radius: 8px;
+}
+.project-open { position: relative; padding-right: 36px; }
+.project-open::after { content: "›"; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 22px; color: var(--muted); }
+.project-open:hover { background: #f3f6fb; }
+.project-row-static { padding: 14px 8px; display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.project-name { font-weight: 600; font-size: 16px; }
+.path { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.badge { display: inline-block; font-size: 13px; font-weight: 600; padding: 1px 8px; border-radius: 6px; margin-left: 8px; }
+.badge-bad { color: var(--bad); background: var(--bad-bg); }
+
+/* ── 進度步驟 ── */
+.steps { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 8px 0 4px; padding: 0; font-size: 13px; }
+.steps li { padding: 2px 10px; border-radius: 999px; color: var(--muted); border: 1px solid var(--line); }
+.steps li.done { color: var(--ok); border-color: #b5dfc0; }
+.steps li.current { color: #fff; background: var(--primary); border-color: var(--primary); font-weight: 600; }
+.steps-large { font-size: 15px; gap: 8px; margin: 16px 0; }
+.steps-large li { padding: 6px 14px; }
+.path-line { margin-top: 8px; }
+.back { margin: -8px 0 8px -6px; }
+
+/* ── Claude 測試欄 ── */
+#ask-form label, dialog label { display: block; font-weight: 600; margin: 4px 0 6px; }
+.ask-row, .field-row { display: flex; gap: 8px; }
+input[type="text"] {
+  font: inherit; flex: 1; min-width: 0; width: 100%; padding: 8px 10px; min-height: 40px;
+  border: 1px solid #b9c1ca; border-radius: 8px; background: #fff; color: var(--text);
+}
+.reply { margin-top: 14px; padding: 12px; background: #f6f8fa; border-radius: 8px; }
+#ask-reply-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.reply-label { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+
+/* ── 對話框 ── */
+dialog { border: none; border-radius: 12px; padding: 24px; width: min(520px, calc(100vw - 32px)); box-shadow: 0 12px 40px rgba(0,0,0,.18); }
+dialog::backdrop { background: rgba(20, 24, 31, .4); }
+dialog h2 { margin-bottom: 16px; }
+dialog label { margin-top: 12px; }
+#new-preview { margin-top: 8px; overflow-wrap: anywhere; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }

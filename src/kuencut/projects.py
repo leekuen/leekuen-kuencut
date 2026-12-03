@@ -175,7 +175,7 @@ def open_project(path: str, home: Path | None = None) -> Project:
     if not folder.is_dir():
         raise ProjectError(f"找不到這個資料夾：{folder}")
     if not (folder / PROJECT_FILE).exists():
-        raise ProjectError("這個資料夾不是 kuencut 專案（裡面沒有 kuencut-project.json）")
+        raise ProjectError("這個資料夾不是 kuencut 專案")
     try:
         project = read_project(folder)
     except FormatError:

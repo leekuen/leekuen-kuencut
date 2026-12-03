@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>kuencut</title>
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">kuencut</span>
+    <button type="button" id="claude-pill" class="pill pill-loading" aria-controls="claude-card">
+      <span class="pill-icon" aria-hidden="true">…</span><span class="pill-text">檢查 Claude 中</span>
+    </button>
+  </header>
+
+  <main id="view-list" class="layout">
+    <section class="card projects" aria-labelledby="projects-title">
+      <div class="card-head">
+        <h1 id="projects-title">專案</h1>
+        <div class="actions">
+          <button type="button" class="btn btn-secondary" id="btn-open">打開既有專案</button>
+          <button type="button" class="btn btn-primary" id="btn-new">新增專案</button>
+        </div>
+      </div>
+      <p id="projects-loading" class="muted">載入中…</p>
+      <p id="projects-error" class="alert" hidden></p>
+      <div id="projects-empty" class="empty" hidden>
+        <p class="empty-title">還沒有專案</p>
+        <p class="muted">按「新增專案」，輸入片名、選一個存放資料夾就能開始。每支影片是一個專案。</p>
+      </div>
+      <ul id="project-list" class="project-list"></ul>
+    </section>
+
+    <section class="card claude" id="claude-card" aria-labelledby="claude-title">
+      <div class="card-head">
+        <h2 id="claude-title">Claude</h2>
+        <button type="button" class="btn btn-text" id="btn-recheck">重新檢查</button>
+      </div>
+      <p id="claude-status" class="status status-loading"><span aria-hidden="true">…</span> 檢查中</p>
+      <div id="claude-fix" hidden>
+        <p id="claude-fix-text"></p>
+        <div class="command">
+          <code id="claude-command"></code>
+          <button type="button" class="btn btn-secondary btn-small" id="btn-copy">複製</button>
+        </div>
+      </div>
+      <form id="ask-form" hidden>
+        <label for="ask-input">測試：送一句話給 Claude</label>
+        <div class="ask-row">
+          <input id="ask-input" type="text" maxlength="500" autocomplete="off" placeholder="例如：你好，用一句話自我介紹">
+          <button type="submit" class="btn btn-primary" id="btn-ask" disabled>送出</button>
+        </div>
+        <p id="ask-error" class="alert" hidden></p>
+        <div id="ask-reply" class="reply" hidden>
+          <p class="reply-label">Claude 的回覆</p>
+          <p id="ask-reply-text"></p>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <main id="view-project" class="layout layout-single" hidden>
+    <section class="card">
+      <button type="button" class="btn btn-text back" id="btn-back">← 專案清單</button>
+      <h1 id="project-title"></h1>
+      <ol id="project-steps" class="steps steps-large"></ol>
+      <p class="path-line"><span class="muted">資料夾</span> <span id="project-path" class="path"></span></p>
+    </section>
+  </main>
+
+  <dialog id="dlg-new" aria-labelledby="dlg-new-title">
+    <form id="form-new" method="dialog">
+      <h2 id="dlg-new-title">新增專案</h2>
+      <label for="new-title">片名</label>
+      <input id="new-title" type="text" maxlength="80" autocomplete="off">
+      <label for="new-parent">存放位置</label>
+      <div class="field-row">
+        <input id="new-parent" type="text" autocomplete="off" placeholder="例如 D:\影片">
+        <button type="button" class="btn btn-secondary" data-pick="new-parent">選擇…</button>
+      </div>
+      <p id="new-preview" class="muted small" hidden></p>
+      <p id="new-error" class="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-text" data-close>取消</button>
+        <button type="submit" class="btn btn-primary" id="btn-create" disabled>建立專案</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-open" aria-labelledby="dlg-open-title">
+    <form id="form-open" method="dialog">
+      <h2 id="dlg-open-title">打開既有專案</h2>
+      <label for="open-path">專案資料夾</label>
+      <div class="field-row">
+        <input id="open-path" type="text" autocomplete="off" placeholder="例如 D:\影片\早晨 Vlog">
+        <button type="button" class="btn btn-secondary" data-pick="open-path">選擇…</button>
+      </div>
+      <p id="open-error" class="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-text" data-close>取消</button>
+        <button type="submit" class="btn btn-primary" id="btn-do-open" disabled>打開</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>
