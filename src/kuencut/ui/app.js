@@ -122,12 +122,14 @@ function openProjectView(p) {
   $("btn-back").focus();
   openScript(p);
   if (window.kuencutWork) window.kuencutWork.open(p);
+  document.dispatchEvent(new CustomEvent("kuencut:project-opened", { detail: p }));
 }
 
 $("btn-back").addEventListener("click", async () => {
   if (window.kuencutWork && !window.kuencutWork.canLeave()) return;
   await flushSave();
   script.project = null;
+  document.dispatchEvent(new CustomEvent("kuencut:project-closed"));
   $("view-project").hidden = true;
   $("view-list").hidden = false;
   loadProjects();

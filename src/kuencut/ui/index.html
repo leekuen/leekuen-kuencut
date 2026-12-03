@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>kuencut</title>
   <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="verify.css">
 </head>
 <body>
   <header class="topbar">
@@ -68,11 +69,12 @@
       <span id="project-path" class="path"></span>
     </section>
 
-    <!-- 腳本（LK-02，app.js）、素材與剪輯（LK-03、LK-04，work.js） -->
+    <!-- 腳本（LK-02，app.js）、素材與剪輯（LK-03、LK-04，work.js）、驗證與輸出（LK-05、LK-07，verify.js） -->
     <div class="tabs" role="tablist" aria-label="專案工作">
       <button type="button" role="tab" id="tab-script" aria-controls="panel-script" aria-selected="true">腳本</button>
       <button type="button" role="tab" id="tab-footage" aria-controls="panel-footage" aria-selected="false" tabindex="-1">素材</button>
       <button type="button" role="tab" id="tab-cut" aria-controls="panel-cut" aria-selected="false" tabindex="-1">剪輯</button>
+      <button type="button" role="tab" id="tab-verify" aria-controls="panel-verify" aria-selected="false" tabindex="-1">驗證與輸出</button>
     </div>
 
     <div id="panel-script" role="tabpanel" aria-labelledby="tab-script">
@@ -202,6 +204,55 @@
         <button type="button" class="btn btn-primary" id="btn-cut-apply">套用並重新產生預覽</button>
       </div>
     </section>
+
+    <!-- 驗證與輸出（LK-05、LK-07，verify.js） -->
+    <div id="panel-verify" class="verify-panel" role="tabpanel" aria-labelledby="tab-verify" hidden>
+    <!-- LK-05 二次驗證 -->
+    <section class="card" id="verify-card" aria-labelledby="verify-title">
+      <div class="card-head">
+        <h2 id="verify-title">二次驗證</h2>
+        <button type="button" class="btn btn-primary" id="btn-verify" hidden>開始驗證</button>
+      </div>
+      <p id="verify-loading" class="muted">載入中…</p>
+      <div id="verify-empty" class="empty" hidden>
+        <p class="empty-title">還沒有剪輯結果</p>
+        <p class="muted">剪好之後，在這裡檢查字幕有沒有對上聲音、節奏有沒有問題。</p>
+      </div>
+      <p id="verify-running" class="status status-loading" role="status" hidden></p>
+      <p id="verify-error" class="alert" hidden></p>
+      <p id="verify-done" class="status status-ok" role="status" hidden></p>
+      <p id="verify-stale" class="notice-warn" hidden>⚠ 剪輯在上次驗證之後改過，下面的結果可能不準，請重新驗證。</p>
+      <div id="verify-result" hidden>
+        <p id="verify-summary" class="status"></p>
+        <div id="verify-review" class="review" hidden>
+          <p class="reply-label">Claude 的評語</p>
+          <p id="verify-review-text"></p>
+        </div>
+        <ul id="verify-issues" class="issues"></ul>
+        <div id="verify-notes" class="notes" hidden>
+          <p class="small muted">這次沒驗到的部分：</p>
+          <ul id="verify-notes-list" class="small muted"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- LK-07 輸出到 Resolve -->
+    <section class="card" id="export-card" aria-labelledby="export-title" hidden>
+      <div class="card-head">
+        <h2 id="export-title">輸出</h2>
+        <button type="button" class="btn btn-secondary" id="btn-resolve">輸出到 Resolve</button>
+      </div>
+      <p class="muted small">這裡不會產生影片。輸出的是給剪輯軟體 DaVinci Resolve 打開的時間軸檔和字幕檔，在 Resolve 裡細修完，再從 Resolve 輸出影片。</p>
+      <p id="export-error" class="alert" hidden></p>
+      <div id="export-done" class="export-done" hidden>
+        <p class="status status-ok" role="status">✓ 已輸出到 <span id="export-folder" class="path"></span></p>
+        <div class="actions">
+          <button type="button" class="btn btn-secondary btn-small" id="btn-open-folder">打開資料夾</button>
+          <button type="button" class="btn btn-secondary btn-small" id="btn-open-guide">看怎麼匯入 Resolve</button>
+        </div>
+      </div>
+    </section>
+    </div>
   </main>
 
   <dialog id="dlg-new" aria-labelledby="dlg-new-title">
@@ -273,7 +324,18 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-remind" aria-labelledby="dlg-remind-title">
+    <h2 id="dlg-remind-title">輸出前提醒</h2>
+    <p id="remind-text"></p>
+    <p class="muted remind-note">要繼續輸出也可以。</p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary" id="btn-remind-back">先不輸出</button>
+      <button type="button" class="btn btn-primary" id="btn-remind-go">繼續輸出</button>
+    </div>
+  </dialog>
+
   <script src="app.js"></script>
   <script src="work.js"></script>
+  <script src="verify.js"></script>
 </body>
 </html>

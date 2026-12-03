@@ -28,7 +28,8 @@
   const mmss = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 
   // ── 分頁籤 ──
-  const TABS = [["tab-script", "panel-script"], ["tab-footage", "panel-footage"], ["tab-cut", "panel-cut"]];
+  const TABS = [["tab-script", "panel-script"], ["tab-footage", "panel-footage"], ["tab-cut", "panel-cut"],
+    ["tab-verify", "panel-verify"]];
   function selectTab(id) {
     for (const [tab, panel] of TABS) {
       const on = tab === id;
@@ -42,10 +43,11 @@
     else if (id === "tab-footage") loadFootage();
   }
 
-  // 打開專案時先看哪一頁：還在寫腳本→腳本；素材階段→素材；剪好之後→剪輯
+  // 打開專案時先看哪一頁：還在寫腳本→腳本；素材階段→素材；剪好之後→剪輯；驗證過→驗證與輸出
   function tabForStage(stage) {
     if (stage === "script") return "tab-script";
     if (stage === "footage" || stage === "edit") return "tab-footage";
+    if (stage === "verify" || stage === "export") return "tab-verify";
     return "tab-cut";
   }
   for (const [tab] of TABS) {

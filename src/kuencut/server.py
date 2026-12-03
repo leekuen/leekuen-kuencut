@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from kuencut import claude_cli, cutting, footage, jobs, media, projects, script_room
+from kuencut import claude_cli, cutting, footage, jobs, media, projects, script_room, verify_export_api
 from kuencut.jsonfile import FormatError
 
 UI_DIR = Path(__file__).parent / "ui"
@@ -146,6 +146,9 @@ def make_handler(app: App):
                         if job is None:
                             return self._error(HTTPStatus.NOT_FOUND, "找不到這件工作")
                         return self._json(HTTPStatus.OK, {"job": job.to_json()})
+                    handled = verify_export_api.handle_get(app, path, url.query)  # LK-05／LK-07
+                    if handled:
+                        return self._json(*handled)
                 except FRIENDLY as exc:
                     return self._error(HTTPStatus.BAD_REQUEST, str(exc))
                 return self._error(HTTPStatus.NOT_FOUND, "沒有這個功能")
@@ -245,6 +248,9 @@ def make_handler(app: App):
                         return self._error(HTTPStatus.BAD_REQUEST, "請先輸入一句話")
                     reply = claude_cli.ask(message, cwd=app.home or projects.app_home(), runner=app.claude_runner)
                     return self._json(HTTPStatus.OK, {"reply": reply})
+                handled = verify_export_api.handle_post(app, path, body)  # LK-05／LK-07
+                if handled:
+                    return self._json(*handled)
             except FRIENDLY as exc:
                 return self._error(HTTPStatus.BAD_REQUEST, str(exc))
             except jobs.Busy as exc:
