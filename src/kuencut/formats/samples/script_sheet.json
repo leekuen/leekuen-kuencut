@@ -1,0 +1,52 @@
+{
+  "format": "kuencut.script_sheet",
+  "version": 1,
+  "title": "三個讓桌面不再亂的小習慣",
+  "rows": [
+    {
+      "row": 1,
+      "section": "開場",
+      "line": "你的桌面是不是每天下班都長這樣？",
+      "shot_type": "narration",
+      "shooting_tip": "正面中景，手邊放一堆雜物入鏡",
+      "est_seconds": 3,
+      "presentation": "第一句字幕放大，0.5 秒內出現"
+    },
+    {
+      "row": 2,
+      "section": "開場",
+      "line": "",
+      "shot_type": "broll",
+      "shooting_tip": "俯拍整張亂桌面，慢慢推近",
+      "est_seconds": 2,
+      "presentation": "跟著台詞切入，不加音效"
+    },
+    {
+      "row": 3,
+      "section": "重點一",
+      "line": "第一個習慣：每天只留一樣東西在桌上。",
+      "shot_type": "narration",
+      "shooting_tip": "正面近景，手比一",
+      "est_seconds": 4,
+      "presentation": "「一樣東西」四個字用黃色強調"
+    },
+    {
+      "row": 4,
+      "section": "重點一",
+      "line": "",
+      "shot_type": "photo",
+      "shooting_tip": "整理前後對照照片",
+      "est_seconds": 2.5,
+      "presentation": "左右對照，停 2.5 秒"
+    },
+    {
+      "row": 5,
+      "section": "結尾",
+      "line": "試三天，留言告訴我你的桌面變怎樣。",
+      "shot_type": "narration",
+      "shooting_tip": "正面中景，微笑收尾",
+      "est_seconds": 3.5,
+      "presentation": "最後一格停住，放追蹤提示"
+    }
+  ]
+}

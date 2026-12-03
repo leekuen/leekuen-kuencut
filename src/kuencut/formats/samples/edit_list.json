@@ -1,0 +1,93 @@
+{
+  "format": "kuencut.edit_list",
+  "version": 1,
+  "fps_num": 30,
+  "fps_den": 1,
+  "width": 1080,
+  "height": 1920,
+  "clips": [
+    {
+      "id": "c1",
+      "track": "narration",
+      "source": "footage/A001.mp4",
+      "source_in": 48,
+      "source_out": 138,
+      "timeline_in": 0,
+      "script_row": 1,
+      "subtitles": [
+        {
+          "text": "你的桌面是不是",
+          "start": 0,
+          "end": 45
+        },
+        {
+          "text": "每天下班都長這樣？",
+          "start": 45,
+          "end": 90
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "track": "broll",
+      "source": "footage/B001.mp4",
+      "source_in": 0,
+      "source_out": 60,
+      "timeline_in": 60,
+      "script_row": 2,
+      "subtitles": []
+    },
+    {
+      "id": "c3",
+      "track": "narration",
+      "source": "footage/A002.mp4",
+      "source_in": 12,
+      "source_out": 132,
+      "timeline_in": 90,
+      "script_row": 3,
+      "subtitles": [
+        {
+          "text": "第一個習慣：",
+          "start": 90,
+          "end": 126
+        },
+        {
+          "text": "每天只留一樣東西在桌上",
+          "start": 126,
+          "end": 210
+        }
+      ]
+    },
+    {
+      "id": "c4",
+      "track": "photo",
+      "source": "photos/before-after.jpg",
+      "source_in": 0,
+      "source_out": 75,
+      "timeline_in": 210,
+      "script_row": 4,
+      "subtitles": []
+    },
+    {
+      "id": "c5",
+      "track": "narration",
+      "source": "footage/A003.mp4",
+      "source_in": 30,
+      "source_out": 135,
+      "timeline_in": 285,
+      "script_row": 5,
+      "subtitles": [
+        {
+          "text": "試三天",
+          "start": 285,
+          "end": 315
+        },
+        {
+          "text": "留言告訴我你的桌面變怎樣",
+          "start": 315,
+          "end": 390
+        }
+      ]
+    }
+  ]
+}
