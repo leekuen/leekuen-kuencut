@@ -18,6 +18,7 @@ from kuencut import jsonfile
 from kuencut.jsonfile import FormatError
 
 PROJECT_FILE = "kuencut-project.json"
+SCRIPT_SHEET_FILE = "script_sheet.json"  # 與 formats.script_sheet.FILENAME 相同
 PROJECT_FORMAT = "kuencut.project"
 LIST_FILE = "projects.json"
 LIST_FORMAT = "kuencut.project_list"
@@ -74,6 +75,8 @@ class Project:
             "stage": self.stage,
             "stage_label": STAGE_LABELS[self.stage],
             "status": "ok",
+            # 腳本已定稿＝專案資料夾裡有定稿的腳本表（LK-02 按「定稿」才會寫這份）
+            "script_final": (self.path / SCRIPT_SHEET_FILE).exists(),
         }
 
 
