@@ -16,17 +16,21 @@ from kuencut import projects, server
 
 
 class WindowApi:
-    """給畫面呼叫的視窗功能（只有在 pywebview 視窗裡才有）。"""
+    """給畫面呼叫的視窗功能（只有在 pywebview 視窗裡才有）。
+
+    pywebview 會把這個物件所有不以 _ 開頭的屬性都開放給畫面、一路往下走；
+    視窗物件一定要放在 _window，否則它會去走整個視窗物件，視窗直接卡死。
+    """
 
     def __init__(self):
-        self.window = None
+        self._window = None
 
     def pick_folder(self, start: str = "") -> str:
         import webview
 
-        if self.window is None:
+        if self._window is None:
             return ""
-        result = self.window.create_file_dialog(webview.FileDialog.FOLDER, directory=start or "")
+        result = self._window.create_file_dialog(webview.FileDialog.FOLDER, directory=start or "")
         return result[0] if result else ""
 
 
@@ -62,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     api = WindowApi()
-    api.window = webview.create_window("kuencut", url, js_api=api, width=1100, height=760, min_size=(720, 520))
+    api._window = webview.create_window("kuencut", url, js_api=api, width=1100, height=760, min_size=(720, 520))
     webview.start()
     httpd.shutdown()
     return 0

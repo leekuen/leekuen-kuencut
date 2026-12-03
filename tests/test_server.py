@@ -53,6 +53,13 @@ def test_url_carries_token_in_fragment(svc):
     assert url.startswith(base) and url.endswith("#token=" + app.token)
 
 
+def test_port_in_use_is_not_shared(svc):
+    _, base, _, _ = svc
+    port = int(base.rsplit(":", 1)[1])
+    with pytest.raises(OSError):
+        server.start(server.App(), port=port)
+
+
 def test_api_requires_token(svc):
     _, base, _, _ = svc
     assert call(base, "/api/projects", None)[0] == 403

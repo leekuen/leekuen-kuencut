@@ -144,9 +144,16 @@ def make_handler(app: App):
     return Handler
 
 
+class _Server(ThreadingHTTPServer):
+    # Windows 上 SO_REUSEADDR 會讓兩個程式共用同一個埠，別的程式就能搶走請求；關掉，埠被占用時直接報錯
+    allow_reuse_address = False
+    allow_reuse_port = False
+    daemon_threads = True
+
+
 def start(app: App, port: int = 0) -> tuple[ThreadingHTTPServer, str]:
     """在背景執行緒啟動服務，回傳 (server, 帶通行碼的畫面網址)。"""
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), make_handler(app))
+    httpd = _Server(("127.0.0.1", port), make_handler(app))
     httpd.daemon_threads = True
     threading.Thread(target=httpd.serve_forever, name="kuencut-server", daemon=True).start()
     url = f"http://127.0.0.1:{httpd.server_address[1]}/#token={app.token}"

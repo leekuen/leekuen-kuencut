@@ -93,6 +93,15 @@ make hooks                          # 啟用選用的 git hooks（每個 clone �
 make help                           # 列出所有指令
 ```
 
+## 打開 kuencut（本機剪輯助手）
+
+1. 第一次用：裝好 Python 3.11 以上；再照 Claude 官方方式裝 Claude Code（PowerShell 執行
+   `irm https://claude.ai/install.ps1 | iex`），然後執行 `claude auth login` 用自己的訂閱帳號登入一次。
+2. 雙擊根目錄的 `kuencut.bat`，就會打開 kuencut 視窗（第一次會自動裝 pywebview）。
+3. 開發時不想開視窗：`set PYTHONPATH=src` 後執行 `python -m kuencut --browser`，改用瀏覽器打開。
+
+兩份共用格式（腳本表、剪輯清單）見 [`docs/FORMATS.md`](docs/FORMATS.md)。
+
 ## 快速開始
 
 1. **取得模板**：clone 或複製本資料夾，作為你的專案根目錄。

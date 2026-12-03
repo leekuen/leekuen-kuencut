@@ -82,7 +82,7 @@ def _run(args: list[str], *, input_text: str | None, timeout: float, cwd: Path |
 def _not_installed() -> Status:
     return Status(
         NOT_INSTALLED,
-        "這台電腦還沒有安裝 Claude Code。",
+        "這台電腦還沒有安裝 Claude Code",
         "打開 PowerShell，貼上下面這行按 Enter 安裝；裝好後再按「重新檢查」。",
         INSTALL_COMMAND,
     )
@@ -91,7 +91,7 @@ def _not_installed() -> Status:
 def _not_logged_in(extra: str = "") -> Status:
     return Status(
         NOT_LOGGED_IN,
-        "Claude Code 還沒登入" + (f"（{extra}）" if extra else "") + "。",
+        "Claude Code 還沒登入" + (f"（{extra}）" if extra else ""),
         "打開 PowerShell，貼上下面這行按 Enter，照畫面用你的 Claude 訂閱帳號登入；登入後再按「重新檢查」。",
         LOGIN_COMMAND,
     )
@@ -111,9 +111,9 @@ def check_status(*, runner: Runner | None = None, timeout: float = 30) -> Status
     except FileNotFoundError:
         return _not_installed()
     except subprocess.TimeoutExpired:
-        return Status(ERROR, "檢查 Claude 連線逾時。", "稍等一下再按「重新檢查」；一直這樣就重開電腦再試。")
+        return Status(ERROR, "檢查 Claude 連線逾時", "稍等一下再按「重新檢查」；一直這樣就重開電腦再試。")
     except OSError as exc:
-        return Status(ERROR, f"Claude Code 打不開（{exc}）。", "重新安裝 Claude Code 後再按「重新檢查」。", INSTALL_COMMAND)
+        return Status(ERROR, f"Claude Code 打不開（{exc}）", "重新安裝 Claude Code 後再按「重新檢查」。", INSTALL_COMMAND)
     out = (proc.stdout or "").strip()
     try:
         info = json.loads(out) if out else {}
@@ -122,7 +122,7 @@ def check_status(*, runner: Runner | None = None, timeout: float = 30) -> Status
     if proc.returncode == 0 and isinstance(info, dict):
         method = info.get("authMethod")
         if method in _SUBSCRIPTION_METHODS:
-            return Status(CONNECTED, "Claude 已連線。")
+            return Status(CONNECTED, "Claude 已連線")
         if method in (None, "none"):
             return _not_logged_in()
         return _not_logged_in("目前登入的不是 Claude 訂閱帳號")
@@ -131,7 +131,7 @@ def check_status(*, runner: Runner | None = None, timeout: float = 30) -> Status
     detail = ((proc.stderr or "") + out).strip().splitlines()
     return Status(
         ERROR,
-        "看不懂 Claude Code 的回應，可能是版本太舊。" + (f"（{detail[0][:120]}）" if detail else ""),
+        "看不懂 Claude Code 的回應，可能是版本太舊" + (f"（{detail[0][:120]}）" if detail else ""),
         "在 PowerShell 執行 claude update 更新後，再按「重新檢查」。",
         "claude update",
     )
@@ -151,7 +151,7 @@ def ask(prompt: str, *, cwd: Path | None = None, runner: Runner | None = None, t
     except FileNotFoundError:
         raise ClaudeError(_not_installed()) from None
     except subprocess.TimeoutExpired:
-        raise ClaudeError(Status(ERROR, "Claude 太久沒回覆。", "再送一次；一直這樣就按「重新檢查」看連線。")) from None
+        raise ClaudeError(Status(ERROR, "Claude 太久沒回覆", "再送一次；一直這樣就按「重新檢查」看連線。")) from None
     out = (proc.stdout or "").strip()
     try:
         data = json.loads(out)
@@ -165,4 +165,4 @@ def ask(prompt: str, *, cwd: Path | None = None, runner: Runner | None = None, t
     if _looks_like_login_problem(text):
         raise ClaudeError(_not_logged_in())
     first = next((ln for ln in text.splitlines() if ln.strip()), "沒有任何輸出")
-    raise ClaudeError(Status(ERROR, f"Claude 沒有回覆成功（{first.strip()[:160]}）。", "再送一次；一直這樣就按「重新檢查」。"))
+    raise ClaudeError(Status(ERROR, f"Claude 沒有回覆成功（{first.strip()[:160]}）", "再送一次；一直這樣就按「重新檢查」。"))

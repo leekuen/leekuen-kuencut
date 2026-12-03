@@ -71,4 +71,21 @@ updated: 2026-12-03
 
 - 排程：第 1 波（單獨一條）。使用者 2026-12-03 同意分三波、第 2 波三條平行。
 - 走查級別：全清單（新資料模型、新流程；四題全否）。
+- 實作（2026-12-03）：
+  - `src/kuencut/`：`server.py` 本機服務（只聽 127.0.0.1、隨機埠、每次啟動一組通行碼放在網址 # 後、檢查 Host、不共用埠）；
+    `app.py` 用 pywebview 開視窗（`python -m kuencut`，`--browser` 改用瀏覽器）；根目錄 `kuencut.bat` 雙擊啟動。
+  - 專案（`projects.py`）：一支影片一個資料夾，`kuencut-project.json` 存片名、建立日、進度（script→footage→edit→verify→export）；
+    最近開過的清單存在 `%APPDATA%\kuencut\projects.json`（`KUENCUT_HOME` 可覆寫），只記位置，移除不刪資料夾；資料夾不見或壞掉照列、標狀態。
+  - Claude（`claude_cli.py`）：狀態問 `claude auth status`（authMethod 為 claude.ai／oauth_token 才算已連線）；
+    送話用 `claude -p --output-format json --tools "" --strict-mcp-config`、台詞走 stdin；呼叫時拿掉 ANTHROPIC_API_KEY／ANTHROPIC_AUTH_TOKEN，確保走訂閱。不讀憑證。
+  - 共用格式：`src/kuencut/formats/`（script_sheet、edit_list）＋範例檔＋`docs/FORMATS.md`；時間一律用時間軸格數。
+  - 測試：`tests/` 70 條（格式一字不差來回、壞資料擋下、專案搬家、Claude 三種狀態、服務通行碼與防穿越）。
+- 開發中抓到並修掉的：① 選資料夾功能把視窗物件放在公開屬性，pywebview 會一路展開它，視窗直接卡死（改放 `_window`，程式內留註解）；
+  ② Python 內建服務在 Windows 會與其他程式共用同一個埠（實測撞到別的本機工具），已關掉並補測試；
+  ③ 啟動檔原本為了檢查 pywebview 整個載入一次，改成只找有沒有裝，開啟時間 12.9 秒 → 6.8 秒。
+- Claude Code 獨立版代裝：本 session 的權限設定擋下官方安裝指令（`irm https://claude.ai/install.ps1 | iex`），改由使用者自己在 PowerShell 執行一次，再 `claude auth login` 登入。
+- 走查（真人眼看＋HTML 檢查）全清單：入口（雙擊 kuencut.bat 開出視窗 6.8 秒、可回應、關窗後程式結束）、空清單說明、新增專案（片名＋路徑、未填不能按、建立中鎖按鈕、同名擋下、相對路徑擋下、記住上次的存放位置）、
+  重新整理後專案還在、點進專案頁看進度再返回、打開既有專案（非專案資料夾、不存在路徑各有白話錯誤）、專案資料夾搬到別處再打開、原資料夾刪掉後標「找不到資料夾」並可從清單移除、
+  Claude 沒安裝（真實狀態，顯示安裝指令與複製鈕）、已連線與測試欄送話收到回覆（用替身命令列，不是真的 Claude）。版面以 1100×760（視窗原尺寸）與 800 寬各看一次。
+  因此沒有被人眼看過的項目：真的 Claude 已登入時的連線與回覆、登出後的「未登入」畫面（兩者只有自動測試與替身）、pywebview 視窗裡的「選擇…」資料夾視窗（瀏覽器裡沒有這顆鈕）。
 - 一期共 7 張依序做（LK-01→LK-07），可重用現有 skill：kuen-reels-editing、kuen-video-editing、captions、broll、vlog-pacing、resolve-scripting。
