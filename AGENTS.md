@@ -194,8 +194,12 @@ tests/    pytest 測試（與 src/ 同受「無票不開發」閘門守備）
 5. **判斷可實機測試 → 先問使用者**：功能在本機可用、檢查綠燈後，**停下來詢問使用者是否進行實機測試**
    （對外、較難復原的動作一律先確認；PM 入口用白話問）。
 6. **實機測試 = 進 `stage`**：使用者同意後，**在主目錄** merge `feature/*` → **`stage`**；
-   **push 前一律先同步遠端**（`git pull --rebase origin <分支>`，在本地解衝突再推）——此規則由 PreToolUse hook
-   （`scripts/git-sync-gate-hook.sh`）機制化強制。**合流的同一次把這張票的變更寫進 `docs/SPEC.md`**
+   **合流前先讓主目錄的 `stage` 跟上遠端**（`git pull --ff-only origin stage`），再 merge；
+   **push 前一律先同步遠端**，由 PreToolUse hook（`scripts/git-sync-gate-hook.sh`）機制化強制。
+   **合流 commit 還沒推、遠端又往前走了，一律用 `git pull --no-rebase origin stage` 整合，不准 rebase**
+   （v6.0.2，hook 偵測到還沒推的合併會改給這個指令）：`git pull --rebase` 會把合併攤平成一串 feature commit，
+   只存在合併 commit 裡的 SPEC 改動與解衝突結果不報錯地消失；`--rebase=merges` 重做合併，一樣留不住。
+   feature 分支上沒有合併時，照舊 `git pull --rebase origin <分支>`。**合流的同一次把這張票的變更寫進 `docs/SPEC.md`**
    （依票的開發備註寫；合流沒帶 SPEC 更新 = 這次合流未完成）。合流後的檢查由合流那條 session 跑（`run-checks` skill）。
    部署方式依專案設定
    ——本專案是本機工具，**不部署**：**併進 `stage` 就是上線**（沒有再併進 `prod` 那一段，見下方分支模型）；

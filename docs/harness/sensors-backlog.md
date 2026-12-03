@@ -8,7 +8,7 @@
 - PreToolUse ticket-gate（`scripts/ticket-gate-hook.sh`）：無票不開發，直接擋寫入；工作區名稱是票號時只看那張票（源專案 v4.76.0）。
 - PreToolUse ui-design-gate＋ui-design-mark（`scripts/ui-design-{gate,mark}-hook.sh`）：動畫面層檔（`UI_PATH_GLOBS`）前未套 ui-design skill 就擋；兩個閘門都認得工作區路徑，回歸測試 `scripts/worktree-gates-test.sh`（源專案 v4.76.0）。
 - PreToolUse mockup-text-gate（`scripts/mockup-text-gate-hook.sh`，源專案 v4.47.0）：寫示意圖檔前把 ui-design 的多餘文字分類表推到眼前，自己 touch 標記檔放行。
-- PreToolUse git-sync-gate（`scripts/git-sync-gate-hook.sh`）：push 前落後遠端就擋，要求先 pull --rebase。
+- PreToolUse git-sync-gate（`scripts/git-sync-gate-hook.sh`）：push 前落後遠端就擋，要求先 pull --rebase（還沒推的有合併 commit 時改要求 pull --no-rebase，v6.0.2）。
 - PreToolUse git-scope-gate（`scripts/git-scope-gate-hook.sh`，源專案 v4.29.0）：擋 `git add -A`／`.`／資料夾與 `HEAD^`／`HEAD~n`，逼指名到檔案與 commit 雜湊；逃生口 `cache/git-scope-override`。
 - PreToolUse check-pipe-gate（`scripts/check-pipe-gate-hook.sh`，源專案 v4.90.0）：擋把檢查指令（`NO_PIPE_COMMANDS`）接進管線的寫法；回歸測試 `scripts/check-pipe-gate-test.sh`。
 - ticket-lint（`scripts/ticket-lint.sh`，掛 `make check` 與開場簡報 `agent-status.sh`）：票格式、一致性、與整合分支比對撞號；`TICKET_RULES_SINCE` 之後建的票另擋缺〈條件確認〉〈數字口徑〉（源專案 v5.5.0／v5.19.0，只擋忘記）；回歸測試 `scripts/ticket-tools-test.sh`。

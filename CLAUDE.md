@@ -58,8 +58,9 @@ hook 附上的即時狀態只當「這段時間變了什麼」的參考。
 - PreToolUse 示意圖文字閘門：`scripts/mockup-text-gate-hook.sh`——第一次寫 `cache/demos/` 的示意圖時，
   先把「這句話在做什麼工作」分類表推到眼前，看過才放行。
 - PreToolUse 遠端同步閘門：`scripts/git-sync-gate-hook.sh`——`git push` 前 fetch，
-  本地落後遠端就**擋下**，要求先 `git pull --rebase origin <分支>` 整合再推。
-  被擋時照訊息先 pull --rebase、當場解衝突、重跑檢查，再推。
+  本地落後遠端就**擋下**，要求先 `git pull --rebase origin <分支>` 整合再推；
+  還沒推的 commit 裡有合併（例：剛把 feature 併進 stage）時改要求 `git pull --no-rebase`——rebase 會攤平合併、弄丟 SPEC。
+  被擋時照訊息的指令整合、當場解衝突、重跑檢查，再推。
 - PreToolUse git 波及範圍閘門：`scripts/git-scope-gate-hook.sh`——擋整批提交（`git add -A`／`.`／資料夾、
   `git commit -a`）與用 `HEAD^`／`HEAD~n` 做的 `reset`／`revert`／`rebase`；擋下時會說怎麼改寫。
 - PreToolUse 檢查管線閘門：`scripts/check-pipe-gate-hook.sh`——`NO_PIPE_COMMANDS` 列的檢查指令後面接管線

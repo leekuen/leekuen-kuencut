@@ -174,6 +174,31 @@ case "$msg" in *"origin/feature/TK-1 有 1 個"*) ok "擋下訊息：講出落�
 case "$msg" in *"git pull --rebase origin feature/TK-1"*) ok "擋下訊息：給得出整合的指令" ;; *) err "擋下訊息沒有整合的指令：$msg" ;; esac
 case "$msg" in *"$W"*) ok "擋下訊息：講出量的是哪一棵" ;; *) err "擋下訊息沒講量的是哪一棵：$msg" ;; esac
 
+# ── 還沒推的是一個合併（把 feature 併進 stage、SPEC 改在合併 commit 裡）→ 不能叫人 rebase ──
+# 模板內補的（kuencut 併 LK-01 實際發生）：照舊訊息跑 git pull --rebase，合併被攤平，
+# 只存在合併 commit 裡的 SPEC 改動不報錯地消失。
+must git -C "$M" fetch origin
+must git -C "$M" merge --ff-only origin/stage
+must git -C "$M" checkout -b feature/TK-5
+echo "功能" > "$M/feat.txt"; must git -C "$M" add feat.txt; must git -C "$M" commit -m "feat(TK-5)"
+must git -C "$M" checkout stage
+must git -C "$M" merge --no-ff --no-commit feature/TK-5
+echo "TK-5 的 SPEC" > "$M/SPEC.md"; must git -C "$M" add SPEC.md
+must git -C "$M" commit -m "Merge feature/TK-5（帶 SPEC）"
+advance stage
+expect 2 "還沒推的是合併、遠端往前走了 → 擋"               'git push' "$M"
+payload 'git push' "$M"
+msg="$(cd "$P" && bash "$HOOK" 2>&1 >/dev/null < "$TMP/payload.json")"
+case "$msg" in *"git pull --no-rebase origin stage"*) ok "合併的擋下訊息：叫人用 --no-rebase 整合" ;; *) err "合併的擋下訊息沒叫人用 --no-rebase：$msg" ;; esac
+case "$msg" in *"git pull --rebase origin"*) err "合併的擋下訊息還叫人 rebase（會攤平合併、弄丟 SPEC）：$msg" ;; *) ok "合併的擋下訊息：不叫人 rebase" ;; esac
+# 照訊息做，SPEC 要還在、合併 commit 要還在
+must git -C "$M" pull --no-rebase origin stage
+[ -f "$M/SPEC.md" ] && ok "照訊息整合後：只在合併 commit 裡的 SPEC 改動還在" || err "照訊息整合後 SPEC 改動不見了"
+git -C "$M" log --merges --format=%s origin/stage..HEAD | grep -q "feature/TK-5" \
+  && ok "照訊息整合後：feature 的合併 commit 還在" || err "照訊息整合後 feature 的合併 commit 不見了"
+expect 0 "照訊息整合後再推 → 放行"                         'git push' "$M"
+must git -C "$M" push origin stage
+
 # ── 連不到遠端：放行（不因網路波動擋工作）─────────────────
 must git clone "$O" "$F"
 advance stage
