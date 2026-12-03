@@ -1,9 +1,9 @@
 ---
 id: LK-01
 title: 視窗外殼-專案資料夾-接上Claude
-status: 待開發        # 待開發 | 開發中 | 完成 | 作廢
+status: 開發中        # 待開發 | 開發中 | 完成 | 作廢
 roles: [創作者]
-owner:
+owner: kuen-win-lk01
 depends: []
 spec: docs/SPEC.md#3-功能細節
 created: 2026-12-03
@@ -70,4 +70,5 @@ updated: 2026-12-03
 ## 開發備註（/dev 填寫）
 
 - 排程：第 1 波（單獨一條）。使用者 2026-12-03 同意分三波、第 2 波三條平行。
+- 走查級別：全清單（新資料模型、新流程；四題全否）。
 - 一期共 7 張依序做（LK-01→LK-07），可重用現有 skill：kuen-reels-editing、kuen-video-editing、captions、broll、vlog-pacing、resolve-scripting。
