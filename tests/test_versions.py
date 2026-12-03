@@ -238,3 +238,37 @@ def test_api_reminder_per_version(svc):
     app, base, proj, _ = svc
     code, data = call(base, "/api/versions/reminder?project=" + q(proj) + "&version=A", app.token)
     assert code == 200 and data["state"] == "unverified"
+
+
+def test_refresh_preview_after_fix(env):  # noqa: F811
+    home, proj = cut_ready(env)
+    versions.generate(proj, None, home, asker=lambda p, **k: advice(), verify=lambda *a, **k: None,
+                      render_previews=False)
+    assert not (proj / versions.preview_name("C")).exists()
+    versions.refresh_preview(proj, "C")
+    assert media.probe(str(proj / versions.preview_name("C"))).width == 720
+    st = versions.status(proj)
+    assert next(v for v in st["versions"] if v["id"] == "C")["preview_ok"]
+
+
+def test_api_fix_rerenders_then_reverifies(svc, monkeypatch):
+    app, base, proj, _ = svc
+    calls = []
+    monkeypatch.setattr(versions_api.fixes, "apply_fix", lambda folder, name, issue: calls.append(("fix", name, issue))
+                        or "「大家好」提早 0.30 秒")
+    monkeypatch.setattr(versions_api, "REFRESH", lambda folder, vid, pr: calls.append(("refresh", vid)))
+    monkeypatch.setattr(versions_api, "VERIFY_ONE", lambda folder, vid, pr: calls.append(("verify", vid)) or {})
+    code, data = call(base, "/api/versions/fix", app.token, {"project": str(proj.path), "version": "B", "issue": "s1"})
+    assert code == 200 and data["fixed"] == "「大家好」提早 0.30 秒"
+    j = wait_job(base, app.token, data["job"]["id"])
+    assert j["state"] == "done" and j["result"]["fixed"] == "「大家好」提早 0.30 秒"
+    assert calls == [("fix", versions.edit_list_name("B"), "s1"), ("refresh", "B"), ("verify", "B")]
+
+
+def test_api_reminder_warns_when_versions_are_old(svc, monkeypatch):
+    app, base, proj, _ = svc
+    monkeypatch.setattr(versions_api.versions, "load_meta", lambda folder: object())
+    monkeypatch.setattr(versions_api.versions, "is_stale", lambda folder, meta: True)
+    code, data = call(base, "/api/versions/reminder?project=" + q(proj) + "&version=B", app.token)
+    assert code == 200 and data["remind"] and data["state"] == "versions_stale"
+    assert data["message"].startswith("「剪輯」頁在產生這些版本之後又改過")

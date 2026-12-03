@@ -262,9 +262,9 @@ def generate(folder: Path, progress: Progress | None = None, home: Path | None =
         opening = f"開場改成第 {hook} 列「{_short(lines.get(hook, ''))}」" + (f"（{hook_reason}）" if hook_reason else "")
     else:
         opening = "開場沒有換，跟 A 一樣"
-    b = Version("B", "B 換開場・節奏緊湊", [
+    b = Version("B", "B 換開場・節奏緊湊" if hook is not None else "B 節奏緊湊", [
         opening,
-        "句子中間超過 0.25 秒的停頓都剪掉（A 是 0.4 秒）",
+        "句子中間超過 0.25 秒的停頓都剪掉（A 要超過 0.4 秒才剪）",
         "字幕：同 A",
         _than_a(b_dur, a_dur),
     ], suits["B"], "house", b_dur)
@@ -274,7 +274,7 @@ def generate(folder: Path, progress: Progress | None = None, home: Path | None =
     edit_list_fmt.save(el_c, folder / edit_list_name("C"))
     c_dur = _duration(el_c)
     c = Version("C", "C 保留停頓・換字幕樣式", [
-        "句子中間 1 秒以內的停頓都留著，每句講完多留 0.25 秒換氣",
+        "句子中間 1 秒以內的停頓都留著（A 超過 0.4 秒就剪），每句講完多留 0.25 秒換氣",
         f"字幕：{render.STYLE_NAMES['box']}",
         _than_a(c_dur, a_dur),
     ], suits["C"], "box", c_dur)
@@ -314,11 +314,28 @@ def generate(folder: Path, progress: Progress | None = None, home: Path | None =
     return {"versions": [v.to_json() for v in versions]}
 
 
+def refresh_preview(folder: Path, vid: str, progress: Progress | None = None) -> None:
+    """按了「修正」之後重做那一版的預覽（字幕燒在畫面上，不重做就還是修正前的）。"""
+    folder = Path(folder)
+    v = get_version(folder, vid)
+    say = progress or (lambda msg, frac: None)
+    el = edit_list_fmt.load(folder / v.edit_list)
+    label = f"重做 {vid} 版的預覽影片"
+    render.preview(folder, el, lambda f: say(label, 0.05 + 0.6 * f), out=preview_name(vid), style=v.style)
+    meta = load_meta(folder)
+    for m in meta.versions:
+        if m.id == vid:
+            m.preview = preview_name(vid)
+            m.duration = _duration(el)
+    save_meta(folder, meta)
+
+
 def verify_one(folder: Path, vid: str, progress: Progress | None = None, verify: Callable | None = None) -> dict:
     v = get_version(folder, vid)
     say = progress or (lambda msg, frac: None)
     try:
-        (verify or engine.run_verification)(Path(folder), v.edit_list, progress=lambda msg: say(msg, 0.5))
+        (verify or engine.run_verification)(Path(folder), v.edit_list,
+                                            progress=lambda msg: say(f"驗證 {vid} 版：{msg}", 0.7))
     except engine.VerifyError as exc:
         raise VersionError(str(exc)) from None
     return {"version": vid}

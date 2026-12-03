@@ -18,6 +18,7 @@ from kuencut.verify_export_api import ApiError, _project
 # 測試會換掉這幾個（不必真的轉逐字稿、問 Claude、開資料夾）
 GENERATE = versions.generate
 VERIFY_ONE = versions.verify_one
+REFRESH = versions.refresh_preview
 EXPORT = versions.export_mp4
 OPEN = getattr(os, "startfile", None)
 
@@ -75,7 +76,13 @@ def handle_get(app, path: str, query: str):
             return HTTPStatus.OK, _status(app, _project(app, q.get("project", "")))
         if path == "/api/versions/reminder":
             p = _project(app, q.get("project", ""))
-            return HTTPStatus.OK, engine.export_reminder(p.path, versions.edit_list_name(_vid(q)))
+            rem = engine.export_reminder(p.path, versions.edit_list_name(_vid(q)))
+            meta = versions.load_meta(p.path)
+            if meta is not None and versions.is_stale(p.path, meta):
+                rem = {**rem, "remind": True, "state": "versions_stale",
+                       "message": "「剪輯」頁在產生這些版本之後又改過，這一版還是舊的剪輯；要用新的剪輯，先按「重新產生版本」。"
+                                  + (rem["message"] if rem.get("remind") else "")}
+            return HTTPStatus.OK, rem
     except ApiError as exc:
         return exc.status, {"error": str(exc)}
     return None
@@ -102,6 +109,7 @@ def handle_post(app, path: str, body: dict):
             what = fixes.apply_fix(folder, versions.edit_list_name(vid), str(body.get("issue", "")))
 
             def refix(pr):
+                REFRESH(folder, vid, pr)
                 VERIFY_ONE(folder, vid, pr)
                 return {"version": vid, "fixed": what}
 
@@ -128,7 +136,7 @@ def handle_post(app, path: str, body: dict):
             out = resolve_export.export(folder, versions.edit_list_name(vid), title=f"{p.title}_{vid}版")
             out_folder = Path(out["folder"])
             return HTTPStatus.OK, {
-                "folder": str(out_folder), "folder_label": str(out_folder.relative_to(folder)),
+                "folder": str(out_folder), "folder_label": out_folder.relative_to(folder).as_posix(),
                 "guide": str(out_folder / out["files"]["guide"]), "files": out["files"],
             }
         if path == "/api/versions/open":
