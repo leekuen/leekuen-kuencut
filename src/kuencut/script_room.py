@@ -335,8 +335,9 @@ def _work_cwd(folder: Path) -> Path:
 
 # ── 找參考 ──
 
-REFS_SYSTEM_PROMPT = """你幫一位台灣 IG Reels 創作者找參考影片。用網路搜尋找 2～3 支跟他腳本主題相近、真實存在的 Instagram Reels
-（網址是 instagram.com/reel/… 或 instagram.com/p/…；真的找不到 Reels 時，可以用 YouTube Shorts 或 TikTok 代替並在 platform 註明）。
+REFS_SYSTEM_PROMPT = """你幫一位台灣 IG Reels 創作者找參考影片。
+用網路搜尋找 2～3 支跟他腳本主題相近、真實存在的 Instagram Reels（網址是 instagram.com/reel/… 或 instagram.com/p/…；
+真的找不到 Reels 時，可以用 YouTube Shorts 或 TikTok 代替並在 platform 註明）。
 只放你在搜尋結果裡實際看到的網址，不要自己編網址。每支用繁體中文寫：
 - title：一句話說這支在講什麼（可含帳號名）。
 - hook：它開頭前 3 秒怎麼做（畫面＋第一句話），以及創作者可以怎麼借用，兩三句以內。
@@ -453,7 +454,8 @@ def finalize(folder: Path) -> dict:
 # ── 匯出拍攝清單 ──
 
 _CHECKLIST_CSS = """
-body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;margin:0;padding:16px;color:#1f2328;line-height:1.5;font-size:17px}
+body{font-family:"Microsoft JhengHei","PingFang TC","Noto Sans TC",sans-serif;margin:0;padding:16px;color:#1f2328;
+line-height:1.5;font-size:17px}
 h1{font-size:22px;margin:0 0 4px}.meta{color:#57606a;font-size:14px;margin:0 0 16px}
 h2{font-size:17px;margin:20px 0 8px;padding:4px 10px;background:#eef2fb;border-radius:6px}
 ol{list-style:none;margin:0;padding:0}
@@ -489,7 +491,8 @@ def checklist_html(sheet: ss.ScriptSheet, version_label: str) -> str:
         line = f"「{e(r.line)}」" if r.line else "<span class='none'>（沒有台詞）</span>"
         parts.append(
             "<li>"
-            f"<div class='top'><input type='checkbox' class='box' aria-label='第 {r.row} 列拍好了'><span class='no'>{r.row}</span>"
+            f"<div class='top'><input type='checkbox' class='box' aria-label='第 {r.row} 列拍好了'>"
+            f"<span class='no'>{r.row}</span>"
             f"<span class='tag'>{e(SHOT_LABELS.get(r.shot_type, r.shot_type))}</span>"
             f"<span>約 {_fmt_seconds(r.est_seconds)} 秒</span></div>"
             f"<p class='line'>{line}</p>"

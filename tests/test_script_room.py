@@ -219,7 +219,8 @@ def test_finalize_does_not_move_later_stage_back(folder):
 def test_references_use_web_tools_and_keep_only_links(folder):
     drafted(folder)
     fake = FakeClaude({"note": "找到兩支", "items": [
-        {"url": "https://www.instagram.com/reel/abc/", "platform": "Instagram", "title": "咖啡迷思", "hook": "第一句就說你喝錯了"},
+        {"url": "https://www.instagram.com/reel/abc/", "platform": "Instagram", "title": "咖啡迷思",
+         "hook": "第一句就說你喝錯了"},
         {"url": "https://www.instagram.com/reel/def/", "platform": "Instagram", "title": "早晨習慣", "hook": "結果先講"},
         {"url": "javascript:alert(1)", "platform": "?", "title": "壞的", "hook": "x"},
     ]})

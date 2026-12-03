@@ -11,15 +11,14 @@ from __future__ import annotations
 
 import json
 import mimetypes
+import os
 import secrets
+import sys
 import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
-
-import os
-import sys
 
 from kuencut import claude_cli, projects, script_room
 
