@@ -18,19 +18,33 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from kuencut import claude_cli, projects
+import os
+import sys
+
+from kuencut import claude_cli, projects, script_room
 
 UI_DIR = Path(__file__).parent / "ui"
-MAX_BODY = 64 * 1024
+MAX_BODY = 512 * 1024  # 腳本表整張送回來存，要留夠
 
 
 class App:
     """服務的狀態：通行碼與設定資料夾（測試可換成暫存資料夾）。"""
 
-    def __init__(self, home: Path | None = None, claude_runner=None):
+    def __init__(self, home: Path | None = None, claude_runner=None, opener=None):
         self.token = secrets.token_urlsafe(24)
         self.home = home
         self.claude_runner = claude_runner
+        self.opener = opener or _open_with_default_app
+
+
+def _open_with_default_app(path: Path) -> None:
+    """用 Windows 預設程式打開檔案（拍攝清單用瀏覽器開）。"""
+    if sys.platform == "win32":
+        os.startfile(str(path))  # noqa: S606
+    else:
+        import webbrowser
+
+        webbrowser.open(path.as_uri())
 
 
 def make_handler(app: App):
@@ -129,16 +143,41 @@ def make_handler(app: App):
                 if path == "/api/projects/forget":
                     projects.forget_project(str(body.get("path", "")), app.home)
                     return self._json(HTTPStatus.OK, {"ok": True})
+                if path.startswith("/api/script/"):
+                    return self._script(path[len("/api/script/"):], body)
                 if path == "/api/claude/ask":
                     message = str(body.get("message", "")).strip()
                     if not message:
                         return self._error(HTTPStatus.BAD_REQUEST, "請先輸入一句話")
                     reply = claude_cli.ask(message, cwd=app.home or projects.app_home(), runner=app.claude_runner)
                     return self._json(HTTPStatus.OK, {"reply": reply})
-            except projects.ProjectError as exc:
+            except (projects.ProjectError, script_room.ScriptError) as exc:
                 return self._error(HTTPStatus.BAD_REQUEST, str(exc))
             except claude_cli.ClaudeError as exc:
                 return self._error(HTTPStatus.BAD_GATEWAY, str(exc), claude=exc.status.to_json())
+            return self._error(HTTPStatus.NOT_FOUND, "沒有這個功能")
+
+        def _script(self, action: str, body: dict) -> None:
+            folder = script_room.project_folder(str(body.get("project", "")))
+            run = app.claude_runner
+            if action == "state":
+                return self._json(HTTPStatus.OK, script_room.state(folder))
+            if action == "rows":
+                return self._json(HTTPStatus.OK, script_room.save_rows(folder, body.get("rows")))
+            if action == "discuss":
+                return self._json(HTTPStatus.OK, script_room.discuss(folder, str(body.get("message", "")), runner=run))
+            if action == "references":
+                return self._json(HTTPStatus.OK, script_room.find_references(folder, runner=run))
+            if action == "finalize":
+                return self._json(HTTPStatus.OK, script_room.finalize(folder))
+            if action == "export":
+                return self._json(HTTPStatus.OK, script_room.export_checklist(folder))
+            if action == "open-checklist":
+                target = folder / script_room.CHECKLIST_FILE
+                if not target.exists():
+                    return self._error(HTTPStatus.BAD_REQUEST, "還沒匯出拍攝清單")
+                app.opener(target)
+                return self._json(HTTPStatus.OK, {"ok": True})
             return self._error(HTTPStatus.NOT_FOUND, "沒有這個功能")
 
     return Handler

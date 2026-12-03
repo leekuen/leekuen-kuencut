@@ -60,13 +60,72 @@
     </section>
   </main>
 
-  <main id="view-project" class="layout layout-single" hidden>
-    <section class="card">
+  <main id="view-project" class="script-page" hidden>
+    <section class="project-head">
       <button type="button" class="btn btn-text back" id="btn-back">← 專案清單</button>
       <h1 id="project-title"></h1>
-      <ol id="project-steps" class="steps steps-large"></ol>
-      <p class="path-line"><span class="muted">資料夾</span> <span id="project-path" class="path"></span></p>
+      <ol id="project-steps" class="steps"></ol>
+      <span id="project-path" class="path"></span>
     </section>
+
+    <p id="script-load-error" class="alert" hidden></p>
+
+    <div class="script-grid" id="script-grid">
+      <section class="card chat" aria-labelledby="chat-title">
+        <h2 id="chat-title">跟 Claude 討論</h2>
+        <div id="chat-log" class="chat-log" aria-live="polite">
+          <div id="chat-empty" class="chat-empty">
+            <p class="empty-title">這支影片想講什麼？</p>
+            <p class="muted">跟 Claude 說說主題、想要多長，它會寫出第一版腳本表，之後再一句一句改。</p>
+            <p class="muted small">例：我想拍早晨喝咖啡的習慣，30 秒左右，要有一個反差的開頭</p>
+          </div>
+        </div>
+        <form id="chat-form" class="chat-form">
+          <label for="chat-input" class="sr-only">想跟 Claude 說的話</label>
+          <textarea id="chat-input" rows="2" maxlength="4000" placeholder="例：第二句改短一點"></textarea>
+          <div class="chat-send">
+            <button type="submit" class="btn btn-primary" id="btn-send" disabled>送出</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card sheet" aria-labelledby="sheet-title">
+        <div class="sheet-bar">
+          <div class="sheet-summary">
+            <h2 id="sheet-title">腳本表</h2>
+            <p id="sheet-total" class="sheet-total"></p>
+            <p id="final-status" class="final-status" hidden></p>
+            <span id="save-status" class="muted small" aria-live="polite"></span>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn btn-secondary" id="btn-refs">找參考</button>
+            <button type="button" class="btn btn-secondary" id="btn-export">匯出拍攝清單</button>
+            <button type="button" class="btn btn-primary" id="btn-final">定稿</button>
+          </div>
+        </div>
+        <p id="sheet-error" class="alert" hidden></p>
+        <div id="sheet-notice" class="notice" hidden></div>
+
+        <details id="refs" class="refs" open hidden>
+          <summary>參考 Reels</summary>
+          <p id="refs-loading" class="muted" hidden>Claude 正在上網找參考，大約要 1～5 分鐘…</p>
+          <p id="refs-note" class="muted small"></p>
+          <ol id="refs-list" class="refs-list"></ol>
+        </details>
+
+        <div id="sheet-empty" class="empty" hidden>
+          <p class="empty-title">還沒有腳本</p>
+          <p class="muted">在左邊跟 Claude 說想法，它會寫出第一版；也可以自己一列一列加。</p>
+        </div>
+        <fieldset id="sheet-fields" class="sheet-fields">
+          <legend class="sr-only">腳本表內容</legend>
+          <ol id="sheet-rows" class="sheet-rows"></ol>
+          <div class="sheet-foot">
+            <button type="button" class="btn btn-secondary btn-small" id="btn-add-row">＋ 加一列</button>
+          </div>
+        </fieldset>
+      </section>
+    </div>
   </main>
 
   <dialog id="dlg-new" aria-labelledby="dlg-new-title">
