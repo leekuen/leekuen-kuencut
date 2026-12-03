@@ -7,6 +7,7 @@ python -m kuencut --browser  不開視窗，改用預設瀏覽器打開（開發
 from __future__ import annotations
 
 import argparse
+import json
 import logging
 import sys
 import threading
@@ -32,6 +33,29 @@ class WindowApi:
             return ""
         result = self._window.create_file_dialog(webview.FileDialog.FOLDER, directory=start or "")
         return result[0] if result else ""
+
+    def pick_files(self) -> list[str]:
+        """選素材檔（可以多選）。"""
+        import webview
+
+        if self._window is None:
+            return []
+        types = ("影片與照片 (*.mp4;*.mov;*.m4v;*.jpg;*.jpeg;*.png;*.heic)", "所有檔案 (*.*)")
+        result = self._window.create_file_dialog(webview.FileDialog.OPEN, allow_multiple=True, file_types=types)
+        return list(result or [])
+
+    def _on_drop(self, event) -> None:
+        """檔案拖進視窗：pywebview 才拿得到完整路徑，交給畫面去匯入。"""
+        files = (event or {}).get("dataTransfer", {}).get("files", []) or []
+        paths = [f.get("pywebviewFullPath") for f in files if isinstance(f, dict) and f.get("pywebviewFullPath")]
+        if paths and self._window is not None:
+            self._window.evaluate_js(f"window.kuencutDropped && window.kuencutDropped({json.dumps(paths)})")
+
+    def _listen_drops(self) -> None:
+        from webview.dom import DOMEventHandler
+
+        if self._window is not None:
+            self._window.dom.document.events.drop += DOMEventHandler(self._on_drop, True, True)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -67,6 +91,6 @@ def main(argv: list[str] | None = None) -> int:
 
     api = WindowApi()
     api._window = webview.create_window("kuencut", url, js_api=api, width=1100, height=760, min_size=(720, 520))
-    webview.start()
+    webview.start(api._listen_drops)
     httpd.shutdown()
     return 0

@@ -121,9 +121,11 @@ function openProjectView(p) {
   $("view-project").hidden = false;
   $("btn-back").focus();
   openScript(p);
+  if (window.kuencutWork) window.kuencutWork.open(p);
 }
 
 $("btn-back").addEventListener("click", async () => {
+  if (window.kuencutWork && !window.kuencutWork.canLeave()) return;
   await flushSave();
   script.project = null;
   $("view-project").hidden = true;

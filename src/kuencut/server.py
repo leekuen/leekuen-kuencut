@@ -18,12 +18,16 @@ import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
-from kuencut import claude_cli, projects, script_room
+from kuencut import claude_cli, cutting, footage, jobs, media, projects, script_room
+from kuencut.jsonfile import FormatError
 
 UI_DIR = Path(__file__).parent / "ui"
 MAX_BODY = 512 * 1024  # 腳本表整張送回來存，要留夠
+MEDIA_DIRS = ("cut", footage.MEDIA_DIR)  # 畫面只拿得到專案裡這兩個資料夾的檔（預覽、試聽片段、工作檔）
+FRIENDLY = (footage.FootageError, cutting.CutError, media.MediaError, FormatError, projects.ProjectError,
+            script_room.ScriptError)
 
 
 class App:
@@ -99,18 +103,107 @@ def make_handler(app: App):
                 return None
             return data
 
+        def _project(self, raw: str) -> Path:
+            """只接受清單上的專案資料夾（不讓畫面指定任意資料夾去讀檔）。"""
+            key = os.path.normcase(os.path.abspath(raw or "."))
+            for p in projects.list_projects(app.home):
+                if p.get("status") == "ok" and os.path.normcase(os.path.abspath(p["path"])) == key:
+                    return Path(p["path"])
+            raise projects.ProjectError("找不到這個專案，請回專案清單重新打開")
+
+        def _job_json(self, folder: Path) -> dict | None:
+            job = jobs.current(str(folder))
+            return job.to_json() if job else None
+
         # ── GET ──
         def do_GET(self):  # noqa: N802
-            path = urlsplit(self.path).path
+            url = urlsplit(self.path)
+            path = url.path
+            query = {k: v[0] for k, v in parse_qs(url.query).items()}
+            if path == "/media":
+                return self._media(query)
             if path.startswith("/api/"):
                 if not self._api_ok():
                     return
-                if path == "/api/projects":
-                    return self._json(HTTPStatus.OK, {"projects": projects.list_projects(app.home)})
-                if path == "/api/claude/status":
-                    return self._json(HTTPStatus.OK, claude_cli.check_status(runner=app.claude_runner).to_json())
+                try:
+                    if path == "/api/projects":
+                        return self._json(HTTPStatus.OK, {"projects": projects.list_projects(app.home)})
+                    if path == "/api/claude/status":
+                        return self._json(HTTPStatus.OK, claude_cli.check_status(runner=app.claude_runner).to_json())
+                    if path == "/api/project":
+                        folder = self._project(query.get("path", ""))
+                        return self._json(HTTPStatus.OK, {"project": projects.read_project(folder).to_json()})
+                    if path == "/api/footage":
+                        folder = self._project(query.get("path", ""))
+                        return self._json(HTTPStatus.OK, {**footage.state(folder), "job": self._job_json(folder)})
+                    if path == "/api/cut":
+                        folder = self._project(query.get("path", ""))
+                        cut = cutting.load_cut(folder)
+                        return self._json(HTTPStatus.OK, {"result": cut.get("result"), "choices": cut["choices"],
+                                                          "job": self._job_json(folder)})
+                    if path == "/api/job":
+                        job = jobs.get(query.get("id", ""))
+                        if job is None:
+                            return self._error(HTTPStatus.NOT_FOUND, "找不到這件工作")
+                        return self._json(HTTPStatus.OK, {"job": job.to_json()})
+                except FRIENDLY as exc:
+                    return self._error(HTTPStatus.BAD_REQUEST, str(exc))
                 return self._error(HTTPStatus.NOT_FOUND, "沒有這個功能")
             self._static(path)
+
+        def _media(self, query: dict) -> None:
+            """預覽影片與試聽片段（影片標籤沒辦法帶標頭，通行碼放在網址；支援拖曳進度條要的 Range）。"""
+            if not self._host_ok() or not secrets.compare_digest(query.get("token", ""), app.token):
+                return self._send(HTTPStatus.FORBIDDEN, b"forbidden", "text/plain")
+            try:
+                folder = self._project(query.get("path", "")).resolve()
+            except projects.ProjectError:
+                return self._send(HTTPStatus.NOT_FOUND, b"not found", "text/plain")
+            target = (folder / query.get("file", "")).resolve()
+            allowed = [(folder / d).resolve() for d in MEDIA_DIRS]
+            if not any(a in target.parents for a in allowed) or not target.is_file():
+                return self._send(HTTPStatus.NOT_FOUND, b"not found", "text/plain")
+            size = target.stat().st_size
+            ctype = mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+            start, end = 0, size - 1
+            rng = self.headers.get("Range", "")
+            status = HTTPStatus.OK
+            if rng.startswith("bytes="):
+                a, _, b = rng[6:].split(",")[0].partition("-")
+                try:
+                    if a:
+                        start = int(a)
+                        end = min(int(b), size - 1) if b else size - 1
+                    else:
+                        start = max(0, size - int(b))
+                except ValueError:
+                    start, end = 0, size - 1
+                if start > end or start >= size:
+                    self.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self.end_headers()
+                    return
+                status = HTTPStatus.PARTIAL_CONTENT
+            self.send_response(status)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(end - start + 1))
+            self.send_header("Cache-Control", "no-store")
+            if status == HTTPStatus.PARTIAL_CONTENT:
+                self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+            self.end_headers()
+            try:
+                with open(target, "rb") as fh:
+                    fh.seek(start)
+                    left = end - start + 1
+                    while left > 0:
+                        chunk = fh.read(min(1 << 20, left))
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
+                        left -= len(chunk)
+            except (ConnectionError, OSError):
+                pass  # 播放器中途換段，連線被關掉是正常的
 
         def _static(self, path: str) -> None:
             if not self._host_ok():
@@ -142,6 +235,8 @@ def make_handler(app: App):
                 if path == "/api/projects/forget":
                     projects.forget_project(str(body.get("path", "")), app.home)
                     return self._json(HTTPStatus.OK, {"ok": True})
+                if path.startswith("/api/footage/") or path.startswith("/api/cut/"):
+                    return self._project_post(path, body)
                 if path.startswith("/api/script/"):
                     return self._script(path[len("/api/script/"):], body)
                 if path == "/api/claude/ask":
@@ -150,10 +245,56 @@ def make_handler(app: App):
                         return self._error(HTTPStatus.BAD_REQUEST, "請先輸入一句話")
                     reply = claude_cli.ask(message, cwd=app.home or projects.app_home(), runner=app.claude_runner)
                     return self._json(HTTPStatus.OK, {"reply": reply})
-            except (projects.ProjectError, script_room.ScriptError) as exc:
+            except FRIENDLY as exc:
                 return self._error(HTTPStatus.BAD_REQUEST, str(exc))
+            except jobs.Busy as exc:
+                return self._error(HTTPStatus.CONFLICT, str(exc))
             except claude_cli.ClaudeError as exc:
                 return self._error(HTTPStatus.BAD_GATEWAY, str(exc), claude=exc.status.to_json())
+            return self._error(HTTPStatus.NOT_FOUND, "沒有這個功能")
+
+        def _project_post(self, path: str, body: dict):
+            folder = self._project(str(body.get("path", "")))
+            item = str(body.get("id", ""))
+            if path == "/api/footage/import":
+                files = body.get("files")
+                if not isinstance(files, list) or not files or not all(isinstance(f, str) for f in files):
+                    return self._error(HTTPStatus.BAD_REQUEST, "請選擇要匯入的檔案或資料夾")
+                job = jobs.start("import", str(folder), lambda pr: footage.import_files(folder, files, pr), FRIENDLY)
+                return self._json(HTTPStatus.ACCEPTED, {"job": job.to_json()})
+            if path == "/api/footage/row":
+                row = body.get("row")
+                footage.set_row(folder, item, int(row) if row not in (None, "") else None)
+                return self._json(HTTPStatus.OK, footage.state(folder))
+            if path == "/api/footage/kind":
+                need = footage.set_kind(folder, item, str(body.get("kind", "")))
+
+                def retranscribe(pr):
+                    footage.transcribe_pending(folder, pr)
+                    footage.rematch(folder)
+                    return {}
+
+                if need:
+                    job = jobs.start("transcribe", str(folder), retranscribe, FRIENDLY)
+                    return self._json(HTTPStatus.ACCEPTED, {"job": job.to_json()})
+                footage.rematch(folder)
+                return self._json(HTTPStatus.OK, footage.state(folder))
+            if path == "/api/footage/remove":
+                footage.remove(folder, item)
+                footage.rematch(folder)
+                return self._json(HTTPStatus.OK, footage.state(folder))
+            if path == "/api/footage/relink":
+                footage.relink(folder, item, str(body.get("file", "")))
+                return self._json(HTTPStatus.OK, footage.state(folder))
+            if path == "/api/cut/build":
+                job = jobs.start("cut", str(folder), lambda pr: cutting.build(folder, pr, app.home), FRIENDLY)
+                return self._json(HTTPStatus.ACCEPTED, {"job": job.to_json()})
+            if path == "/api/cut/choices":
+                changes = body.get("changes")
+                if not isinstance(changes, dict):
+                    return self._error(HTTPStatus.BAD_REQUEST, "送來的修改格式不對")
+                choices = cutting.update_choices(folder, changes, app.home)
+                return self._json(HTTPStatus.OK, {"choices": choices})
             return self._error(HTTPStatus.NOT_FOUND, "沒有這個功能")
 
         def _script(self, action: str, body: dict) -> None:
