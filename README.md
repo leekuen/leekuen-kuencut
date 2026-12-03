@@ -176,7 +176,7 @@ pm 與 dev **能力相同**（都先開票、共用「分支與出貨流程」�
    沒走成要講清楚「沒走的是／為什麼／誰該補走」。
 8. 框架變更豁免票，但必 bump 版號＋寫 `docs/FRAMEWORK.md` 決策紀錄。
 9. 對外/不可逆動作（merge 整合分支、部署、刪資料）一律先問使用者。
-10. push 前先 `git pull --rebase`（hook 強制），避免平行開發互相覆蓋。
+10. push 前先同步遠端（hook 強制），避免平行開發互相覆蓋：平常 `git pull --rebase`；還沒推的有合併 commit（剛併進 stage）改用 `git pull --no-rebase`，rebase 會攤平合併、弄丟 SPEC。
 
 ## 來歷
 

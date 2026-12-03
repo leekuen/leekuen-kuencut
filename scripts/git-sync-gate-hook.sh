@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # PreToolUse hook（matcher: Bash）：「推分支前先同步遠端」的機制化閘門。
 # 當 agent 要跑 `git push` 時，先 fetch 對應遠端分支；若本地落後遠端（會產生衝突或
-# 覆蓋他人 commit）就擋下（exit 2），要求先 `git pull --rebase` 整合再推。
+# 覆蓋他人 commit）就擋下（exit 2），要求先 `git pull --rebase` 整合再推；
+# 還沒推的 commit 裡有合併 commit 時改要求 `git pull --no-rebase`（rebase 會攤平合併，弄丟只在合併 commit 裡的改動）。
 #
 # 量的是哪一棵（源專案 v4.19.1）：
 #   框架規定開發一律在自己的工作區（源專案 v4.14.0），而這支腳本永遠位在主目錄底下。
@@ -118,6 +119,29 @@ git fetch "$REMOTE" "$BRANCH" >/dev/null 2>&1 || exit 0
 
 BEHIND=$(git rev-list --count "HEAD..$UPSTREAM" 2>/dev/null || echo 0)
 [ "${BEHIND:-0}" -eq 0 ] && exit 0
+
+# 還沒推的 commit 裡有合併 commit（典型：在主目錄把 feature 併進 stage、SPEC 改在合併 commit 裡）→
+# 不能叫人 rebase：`git pull --rebase` 會把合併攤平成一串 feature commit，只存在合併 commit 裡的改動
+# （SPEC、解衝突的結果）整個消失、不報錯（模板內補的，kuencut 併 LK-01 進 stage 實際發生）。
+# `--rebase=merges` 也不行：它重做合併，合併 commit 裡手動加的改動一樣不會留下。
+# 這時改叫人用合併的方式整合（`--no-rebase`）：多一個合併 commit，但什麼都不會掉。
+MERGES=$(git rev-list --merges --count "$UPSTREAM..HEAD" 2>/dev/null || echo 0)
+if [ "${MERGES:-0}" -gt 0 ]; then
+  cat >&2 <<EOF
+[git-sync-gate] 本地落後遠端：${UPSTREAM} 有 ${BEHIND} 個你還沒有的 commit
+（量的是 ${PWD} 目前的分支）。直接 push 會衝突或無法推，請先整合再推。
+
+你還沒推的 commit 裡有合併 commit（例如剛把 feature 併進 ${BRANCH}）——不要用 rebase：
+git pull --rebase（包括 --rebase=merges）會攤平或重做這個合併，只存在合併 commit 裡的改動
+（SPEC、解衝突的結果）會不報錯地消失。改用合併的方式整合：
+
+  git pull --no-rebase ${REMOTE} ${BRANCH}
+  # 若有衝突：解完 → git add <檔> → git commit → 重跑檢查 → 再 push
+
+（此閘門只擋下、不自動整合；解衝突請當場處理。規則見 AGENTS.md「分支與出貨流程」第 6 步。）
+EOF
+  exit 2
+fi
 
 cat >&2 <<EOF
 [git-sync-gate] 本地落後遠端：${UPSTREAM} 有 ${BEHIND} 個你還沒有的 commit
