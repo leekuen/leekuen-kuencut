@@ -1,0 +1,25 @@
+/* LK-05 二次驗證、LK-07 輸出到 Resolve（專案頁） */
+.notice-warn {
+  color: var(--warn); background: var(--warn-bg); border: 1px solid #ecd48f; border-radius: 8px;
+  padding: 8px 12px; margin-bottom: 12px; font-weight: 600;
+}
+.review { margin: 4px 0 16px; padding: 12px; background: #f6f8fa; border-radius: 8px; }
+#verify-review-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.issues { list-style: none; margin: 0; padding: 0; }
+.issue {
+  display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: start;
+  padding: 12px 4px; border-top: 1px solid var(--line);
+}
+.issue-time { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); padding-top: 1px; }
+.issue-problem { overflow-wrap: anywhere; }
+.issue-fix { font-size: 14px; margin-top: 2px; overflow-wrap: anywhere; }
+.tag {
+  display: inline-block; font-size: 12px; font-weight: 600; padding: 0 6px; margin-right: 6px; border-radius: 6px;
+  color: #5b3cc4; background: #efeafd; vertical-align: 1px;
+}
+.notes { margin-top: 12px; }
+.notes ul { margin: 4px 0 0; padding-left: 20px; }
+.export-done { margin-top: 12px; }
+.export-done .status { margin-bottom: 8px; }
+#dlg-remind p { overflow-wrap: anywhere; }
+.remind-note { margin-top: 8px; }

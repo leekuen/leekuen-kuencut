@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from kuencut import claude_cli, projects
+from kuencut import claude_cli, projects, verify_export_api
 
 UI_DIR = Path(__file__).parent / "ui"
 MAX_BODY = 64 * 1024
@@ -96,6 +96,9 @@ def make_handler(app: App):
                     return self._json(HTTPStatus.OK, {"projects": projects.list_projects(app.home)})
                 if path == "/api/claude/status":
                     return self._json(HTTPStatus.OK, claude_cli.check_status(runner=app.claude_runner).to_json())
+                handled = verify_export_api.handle_get(app, path, urlsplit(self.path).query)  # LK-05／LK-07
+                if handled:
+                    return self._json(*handled)
                 return self._error(HTTPStatus.NOT_FOUND, "沒有這個功能")
             self._static(path)
 
@@ -135,6 +138,9 @@ def make_handler(app: App):
                         return self._error(HTTPStatus.BAD_REQUEST, "請先輸入一句話")
                     reply = claude_cli.ask(message, cwd=app.home or projects.app_home(), runner=app.claude_runner)
                     return self._json(HTTPStatus.OK, {"reply": reply})
+                handled = verify_export_api.handle_post(app, path, body)  # LK-05／LK-07
+                if handled:
+                    return self._json(*handled)
             except projects.ProjectError as exc:
                 return self._error(HTTPStatus.BAD_REQUEST, str(exc))
             except claude_cli.ClaudeError as exc:
