@@ -62,6 +62,17 @@ def test_unknown_project_is_refused(svc, tmp_path):
     assert status == 400 and "找不到" in data["error"]
 
 
+def test_real_project_not_in_list_is_refused(svc, tmp_path):
+    # 資料夾真的是 kuencut 專案，但不在這台的專案清單上：一樣不讀不寫（跟 server.py 同一條規則）
+    app, base, _ = svc
+    (tmp_path / "elsewhere").mkdir()
+    other = projects.create_project("別的片", str(tmp_path / "elsewhere"), tmp_path / "other-home")
+    for path in ("/api/verify/start", "/api/resolve/export"):
+        status, data = call(base, path, app.token, {"project": str(other.path)})
+        assert status == 400 and "專案清單" in data["error"]
+    assert not (other.path / "verify").exists() and not (other.path / "export").exists()
+
+
 def test_verify_runs_in_background_and_moves_stage(svc, monkeypatch):
     app, base, proj = svc
     shutil.copy(SAMPLE, proj.path / "edit_list.json")

@@ -61,14 +61,152 @@
     </section>
   </main>
 
-  <main id="view-project" class="layout layout-single" hidden>
-    <section class="card">
+  <main id="view-project" class="project-page script-page" hidden>
+    <section class="project-head">
       <button type="button" class="btn btn-text back" id="btn-back">← 專案清單</button>
       <h1 id="project-title"></h1>
-      <ol id="project-steps" class="steps steps-large"></ol>
-      <p class="path-line"><span class="muted">資料夾</span> <span id="project-path" class="path"></span></p>
+      <ol id="project-steps" class="steps"></ol>
+      <span id="project-path" class="path"></span>
     </section>
 
+    <!-- 腳本（LK-02，app.js）、素材與剪輯（LK-03、LK-04，work.js）、驗證與輸出（LK-05、LK-07，verify.js） -->
+    <div class="tabs" role="tablist" aria-label="專案工作">
+      <button type="button" role="tab" id="tab-script" aria-controls="panel-script" aria-selected="true">腳本</button>
+      <button type="button" role="tab" id="tab-footage" aria-controls="panel-footage" aria-selected="false" tabindex="-1">素材</button>
+      <button type="button" role="tab" id="tab-cut" aria-controls="panel-cut" aria-selected="false" tabindex="-1">剪輯</button>
+      <button type="button" role="tab" id="tab-verify" aria-controls="panel-verify" aria-selected="false" tabindex="-1">驗證與輸出</button>
+    </div>
+
+    <div id="panel-script" role="tabpanel" aria-labelledby="tab-script">
+      <p id="script-load-error" class="alert" hidden></p>
+
+      <div class="script-grid" id="script-grid">
+        <section class="card chat" aria-labelledby="chat-title">
+          <h2 id="chat-title">跟 Claude 討論</h2>
+          <div id="chat-log" class="chat-log" aria-live="polite">
+            <div id="chat-empty" class="chat-empty">
+              <p class="empty-title">這支影片想講什麼？</p>
+              <p class="muted">跟 Claude 說說主題、想要多長，它會寫出第一版腳本表，之後再一句一句改。</p>
+              <p class="muted small">例：我想拍早晨喝咖啡的習慣，30 秒左右，要有一個反差的開頭</p>
+            </div>
+          </div>
+          <form id="chat-form" class="chat-form">
+            <label for="chat-input" class="sr-only">想跟 Claude 說的話</label>
+            <textarea id="chat-input" rows="2" maxlength="4000" placeholder="例：第二句改短一點"></textarea>
+            <div class="chat-send">
+              <button type="submit" class="btn btn-primary" id="btn-send" disabled>送出</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="card sheet" aria-labelledby="sheet-title">
+          <div class="sheet-bar">
+            <div class="sheet-summary">
+              <h2 id="sheet-title">腳本表</h2>
+              <p id="sheet-total" class="sheet-total"></p>
+              <p id="final-status" class="final-status" hidden></p>
+              <span id="save-status" class="muted small" aria-live="polite"></span>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn btn-secondary" id="btn-refs">找參考</button>
+              <button type="button" class="btn btn-secondary" id="btn-export">匯出拍攝清單</button>
+              <button type="button" class="btn btn-primary" id="btn-final">定稿</button>
+            </div>
+          </div>
+          <p id="sheet-error" class="alert" hidden></p>
+          <div id="sheet-notice" class="notice" hidden></div>
+
+          <details id="refs" class="refs" open hidden>
+            <summary>參考 Reels</summary>
+            <p id="refs-loading" class="muted" hidden>Claude 正在上網找參考，大約要 1～5 分鐘…</p>
+            <p id="refs-note" class="muted small"></p>
+            <ol id="refs-list" class="refs-list"></ol>
+          </details>
+
+          <div id="sheet-empty" class="empty" hidden>
+            <p class="empty-title">還沒有腳本</p>
+            <p class="muted">在左邊跟 Claude 說想法，它會寫出第一版；也可以自己一列一列加。</p>
+          </div>
+          <fieldset id="sheet-fields" class="sheet-fields">
+            <legend class="sr-only">腳本表內容</legend>
+            <ol id="sheet-rows" class="sheet-rows"></ol>
+            <div class="sheet-foot">
+              <button type="button" class="btn btn-secondary btn-small" id="btn-add-row">＋ 加一列</button>
+            </div>
+          </fieldset>
+        </section>
+      </div>
+    </div>
+
+
+    <section class="card work-panel" id="panel-footage" hidden role="tabpanel" aria-labelledby="tab-footage">
+      <div class="card-head">
+        <h2>素材</h2>
+        <button type="button" class="btn btn-primary" id="btn-import">匯入素材…</button>
+      </div>
+      <div id="footage-job" class="job" hidden>
+        <p class="job-label"><span id="footage-job-label"></span> <span id="footage-job-pct" class="muted"></span></p>
+        <progress id="footage-job-bar" max="1" value="0"></progress>
+      </div>
+      <p id="footage-error" class="alert" hidden></p>
+      <p id="footage-loading" class="muted">載入中…</p>
+      <div id="drop-zone" class="drop-zone" hidden>
+        <p class="empty-title">把影片、照片拖到這裡</p>
+        <p class="muted">或按「匯入素材…」選檔案或資料夾。支援 mp4、mov、jpg、png、heic，原始檔不會被搬動或修改。</p>
+      </div>
+      <div id="footage-body" hidden>
+        <p id="footage-summary" class="summary"></p>
+        <div id="footage-missing" class="notice-box" hidden>
+          <p class="notice-title">還缺這些</p>
+          <ul id="footage-missing-list"></ul>
+        </div>
+        <h3>腳本每一列</h3>
+        <p class="muted small legend">台詞上<ins>藍底</ins>的是你實際多講或改講的字，<del>劃掉</del>的是腳本有、這次沒講到的字（只是對照，不會被剪掉）。</p>
+        <p id="footage-no-sheet" class="muted" hidden>還沒有腳本表。完成腳本後，這裡會列出每一句拍到了沒有。</p>
+        <ol id="footage-rows" class="row-list"></ol>
+        <h3>匯入的檔案</h3>
+        <ul id="footage-items" class="item-list"></ul>
+      </div>
+    </section>
+
+    <section class="card work-panel" id="panel-cut" role="tabpanel" aria-labelledby="tab-cut" hidden>
+      <div class="card-head">
+        <h2>剪輯</h2>
+        <button type="button" class="btn btn-primary" id="btn-cut">開始剪輯</button>
+      </div>
+      <div id="cut-job" class="job" hidden>
+        <p class="job-label"><span id="cut-job-label"></span> <span id="cut-job-pct" class="muted"></span></p>
+        <progress id="cut-job-bar" max="1" value="0"></progress>
+      </div>
+      <p id="cut-error" class="alert" hidden></p>
+      <div id="cut-empty" class="empty" hidden>
+        <p class="empty-title">還沒有剪輯</p>
+        <p class="muted" id="cut-empty-text">按「開始剪輯」，程式會照腳本順序排好口播、剪掉重錄與停頓、上字幕，做一版預覽。</p>
+      </div>
+      <div id="cut-body" class="cut-layout" hidden>
+        <div class="cut-preview">
+          <video id="cut-video" controls preload="metadata"></video>
+          <p id="cut-summary" class="summary"></p>
+        </div>
+        <div class="cut-side">
+          <div id="cut-reviews-box" hidden>
+            <h3>要你決定的</h3>
+            <ol id="cut-reviews" class="review-list"></ol>
+          </div>
+          <h3>腳本每一列</h3>
+          <p id="cut-skipped" class="muted small" hidden></p>
+          <ol id="cut-rows" class="row-list"></ol>
+        </div>
+      </div>
+      <div id="cut-apply-bar" class="apply-bar" hidden>
+        <span id="cut-dirty-text"></span>
+        <button type="button" class="btn btn-text" id="btn-cut-discard">放棄修改</button>
+        <button type="button" class="btn btn-primary" id="btn-cut-apply">套用並重新產生預覽</button>
+      </div>
+    </section>
+
+    <!-- 驗證與輸出（LK-05、LK-07，verify.js） -->
+    <div id="panel-verify" class="verify-panel" role="tabpanel" aria-labelledby="tab-verify" hidden>
     <!-- LK-05 二次驗證 -->
     <section class="card" id="verify-card" aria-labelledby="verify-title">
       <div class="card-head">
@@ -114,6 +252,7 @@
         </div>
       </div>
     </section>
+    </div>
   </main>
 
   <dialog id="dlg-new" aria-labelledby="dlg-new-title">
@@ -151,6 +290,40 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-import" aria-labelledby="dlg-import-title">
+    <form id="form-import" method="dialog">
+      <h2 id="dlg-import-title">匯入素材</h2>
+      <div class="actions pick-row" id="import-pickers">
+        <button type="button" class="btn btn-secondary" id="btn-pick-files">選檔案…</button>
+        <button type="button" class="btn btn-secondary" id="btn-pick-folder">選資料夾…</button>
+      </div>
+      <label for="import-paths">檔案或資料夾的位置（一行一個）</label>
+      <textarea id="import-paths" rows="4" placeholder="例如 D:\影片\黑膠錄音亭"></textarea>
+      <p id="import-error" class="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-text" data-close>取消</button>
+        <button type="submit" class="btn btn-primary" id="btn-do-import" disabled>匯入</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-relink" aria-labelledby="dlg-relink-title">
+    <form id="form-relink" method="dialog">
+      <h2 id="dlg-relink-title">重新指定位置</h2>
+      <p id="relink-name" class="muted"></p>
+      <label for="relink-path">這個檔案現在的位置</label>
+      <div class="field-row">
+        <input id="relink-path" type="text" autocomplete="off">
+        <button type="button" class="btn btn-secondary" id="btn-pick-relink">選擇…</button>
+      </div>
+      <p id="relink-error" class="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-text" data-close>取消</button>
+        <button type="submit" class="btn btn-primary" id="btn-do-relink" disabled>確定</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="dlg-remind" aria-labelledby="dlg-remind-title">
     <h2 id="dlg-remind-title">輸出前提醒</h2>
     <p id="remind-text"></p>
@@ -162,6 +335,7 @@
   </dialog>
 
   <script src="app.js"></script>
+  <script src="work.js"></script>
   <script src="verify.js"></script>
 </body>
 </html>

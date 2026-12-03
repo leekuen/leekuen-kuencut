@@ -23,3 +23,6 @@
 .export-done .status { margin-bottom: 8px; }
 #dlg-remind p { overflow-wrap: anywhere; }
 .remind-note { margin-top: 8px; }
+
+/* 驗證與輸出分頁：兩張卡上下排，跟素材、剪輯分頁一樣離分頁籤 12px */
+.verify-panel { margin-top: 12px; display: grid; gap: 16px; }

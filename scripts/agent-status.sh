@@ -71,7 +71,12 @@ elif [ "$has_origin" = 1 ] && [ "$fetch_ok" = 0 ]; then
 else
   [ "$has_origin" = 0 ] && echo "remote: 還沒設遠端（只有本機）"
   warned=0
-  report_behind "$upstream" "git pull --rebase" || warned=1
+  # 還沒推的 commit 裡有合併（剛把 feature 併進 stage）就不能 rebase：會攤平合併、弄丟只在合併 commit 裡的 SPEC（v6.0.2）
+  pull_how="git pull --rebase"
+  if [ -n "$upstream" ] && [ "$(git rev-list --merges --count "$upstream..HEAD" 2>/dev/null || echo 0)" -gt 0 ]; then
+    pull_how="git pull --no-rebase（還沒推的有合併 commit，不要 rebase）"
+  fi
+  report_behind "$upstream" "$pull_how" || warned=1
   # upstream 與整合分支是同一條時不重複報
   if [ "$upstream" != "$integration" ]; then
     report_behind "$integration" "git merge ${integration}" || warned=1

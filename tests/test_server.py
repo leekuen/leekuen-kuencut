@@ -3,6 +3,7 @@
 import json
 import subprocess
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import pytest
@@ -122,3 +123,60 @@ def test_bad_body(svc):
     with pytest.raises(urllib.error.HTTPError) as ei:
         urllib.request.urlopen(req, timeout=5)
     assert ei.value.code == 400
+
+
+# ── 素材與剪輯（LK-03／LK-04） ──
+
+
+def make_project(base, url, tmp_path):
+    token = url.split("token=")[1]
+    parent = tmp_path / "videos"
+    parent.mkdir(exist_ok=True)
+    status, data = call(base, "/api/projects", token, {"title": "測試片", "parent": str(parent)})
+    assert status == 201
+    return token, data["project"]["path"]
+
+
+def test_footage_only_for_projects_on_the_list(svc):
+    app, base, url, tmp_path = svc
+    token, path = make_project(base, url, tmp_path)
+    status, data = call(base, "/api/footage?path=" + urllib.parse.quote(path), token)
+    assert status == 200 and data["items"] == [] and data["has_sheet"] is False
+    status, data = call(base, "/api/footage?path=" + urllib.parse.quote(str(tmp_path)), token)
+    assert status == 400 and "找不到這個專案" in data["error"]
+    status, _ = call(base, "/api/footage?path=" + urllib.parse.quote(path), None)
+    assert status == 403
+
+
+def test_import_needs_files(svc):
+    app, base, url, tmp_path = svc
+    token, path = make_project(base, url, tmp_path)
+    status, data = call(base, "/api/footage/import", token, {"path": path, "files": []})
+    assert status == 400
+
+
+def get_raw(base, path, headers=None):
+    req = urllib.request.Request(base + path, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=5) as resp:
+            return resp.status, resp.read(), resp.headers
+    except urllib.error.HTTPError as err:
+        return err.code, err.read(), err.headers
+
+
+def test_media_serves_only_preview_and_working_files(svc):
+    app, base, url, tmp_path = svc
+    token, path = make_project(base, url, tmp_path)
+    from pathlib import Path
+
+    (Path(path) / "cut").mkdir()
+    (Path(path) / "cut" / "preview.mp4").write_bytes(b"0123456789")
+    q = "/media?path=" + urllib.parse.quote(path) + "&token=" + token
+    status, body, _ = get_raw(base, q + "&file=cut/preview.mp4")
+    assert status == 200 and body == b"0123456789"
+    status, body, headers = get_raw(base, q + "&file=cut/preview.mp4", {"Range": "bytes=2-4"})
+    assert status == 206 and body == b"234" and headers["Content-Range"] == "bytes 2-4/10"
+    # 專案檔、跳出專案資料夾、沒帶通行碼都拿不到
+    assert get_raw(base, q + "&file=kuencut-project.json")[0] == 404
+    assert get_raw(base, q + "&file=cut/../kuencut-project.json")[0] == 404
+    assert get_raw(base, "/media?path=" + urllib.parse.quote(path) + "&file=cut/preview.mp4")[0] == 403

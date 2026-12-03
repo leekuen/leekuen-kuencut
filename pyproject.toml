@@ -5,9 +5,15 @@ description = "創作者本人在自己 Windows 電腦上用的剪輯助手（�
 requires-python = ">=3.11"
 dependencies = [
     "pywebview>=5",
+    "numpy",
+    "faster-whisper>=1.0",  # 轉逐字稿（LK-03）
+    "opencc",  # 簡轉繁
+    "jieba",  # 字幕斷句不切在詞中間（LK-04）
 ]
 
 [project.optional-dependencies]
+# 逐字對時用的第二個模型（LK-03）。沒裝就改用音量對時，字幕時間比較不準
+align = ["sherpa-onnx"]
 dev = ["pytest", "ruff"]
 
 [tool.pytest.ini_options]

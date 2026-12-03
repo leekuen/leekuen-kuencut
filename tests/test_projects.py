@@ -41,6 +41,7 @@ def test_create_then_list_survives_restart(home, parent):
             "stage": "script",
             "stage_label": "腳本",
             "status": "ok",
+            "script_final": False,
         }
     ]
 

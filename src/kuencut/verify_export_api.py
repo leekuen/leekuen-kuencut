@@ -31,13 +31,18 @@ class ApiError(Exception):
         self.status = status
 
 
-def _project(path: str) -> projects.Project:
+def _project(app, path: str) -> projects.Project:
+    """只接受專案清單上的資料夾（跟 server.py 同一條規則：不讓畫面指定任意資料夾去讀寫）。"""
     if not path or not path.strip():
         raise ApiError("沒有指定專案")
-    try:
-        return projects.read_project(Path(path.strip()))
-    except projects.FormatError:
-        raise ApiError("找不到這個專案，或專案檔壞了") from None
+    key = os.path.normcase(os.path.abspath(path.strip()))
+    for item in projects.list_projects(getattr(app, "home", None)):
+        if item.get("status") == "ok" and os.path.normcase(os.path.abspath(item["path"])) == key:
+            try:
+                return projects.read_project(Path(item["path"]))
+            except projects.FormatError:
+                break
+    raise ApiError("找不到這個專案，請回專案清單重新打開")
 
 
 def _key(p: projects.Project) -> str:
@@ -105,9 +110,9 @@ def handle_get(app, path: str, query: str):
     q = {k: v[0] for k, v in parse_qs(query).items()}
     try:
         if path == "/api/verify":
-            return HTTPStatus.OK, _status(_project(q.get("project", "")))
+            return HTTPStatus.OK, _status(_project(app, q.get("project", "")))
         if path == "/api/export/reminder":
-            p = _project(q.get("project", ""))
+            p = _project(app, q.get("project", ""))
             return HTTPStatus.OK, engine.export_reminder(p.path)
     except ApiError as exc:
         return exc.status, {"error": str(exc)}
@@ -117,13 +122,13 @@ def handle_get(app, path: str, query: str):
 def handle_post(app, path: str, body: dict):
     try:
         if path == "/api/verify/start":
-            p = _project(str(body.get("project", "")))
+            p = _project(app, str(body.get("project", "")))
             if not (p.path / edit_list_fmt.FILENAME).exists():
                 raise ApiError("還沒有剪輯結果，沒有東西可以驗證")
             _start(p)
             return HTTPStatus.OK, _status(p)
         if path == "/api/verify/fix":
-            p = _project(str(body.get("project", "")))
+            p = _project(app, str(body.get("project", "")))
             if _job_json(p).get("state") == "running":
                 raise ApiError("驗證還在跑，等它跑完再修正")
             try:
@@ -133,7 +138,7 @@ def handle_post(app, path: str, body: dict):
             _start(p, after_fix=what)
             return HTTPStatus.OK, _status(p)
         if path == "/api/resolve/export":
-            p = _project(str(body.get("project", "")))
+            p = _project(app, str(body.get("project", "")))
             try:
                 out = resolve_export.export(p.path, edit_list_fmt.FILENAME, title=p.title)
             except resolve_export.ExportError as exc:
@@ -146,7 +151,7 @@ def handle_post(app, path: str, body: dict):
                 "files": out["files"],
             }
         if path == "/api/open":
-            p = _project(str(body.get("project", "")))
+            p = _project(app, str(body.get("project", "")))
             target = _inside_export(p, str(body.get("path", "")))
             if OPEN is None:
                 raise ApiError("這台電腦不能從這裡打開檔案")

@@ -28,7 +28,9 @@ make worktree n=<票號>（從最新 origin/stage 開 feature/<票號> 到自己
 > （含 `make confirm-lint-prod`）在本專案不會發生。
 
 > ⚠️ 進 `stage` 是對外動作，先取得使用者確認。
-> push 前先 `git pull --rebase origin <分支>`（`scripts/git-sync-gate-hook.sh` 機制化強制）。
+> 合流前先 `git pull --ff-only origin stage`；push 前落後遠端要先整合（`scripts/git-sync-gate-hook.sh` 機制化強制）：
+> 還沒推的有合併 commit（剛把 feature 併進 stage）**一律 `git pull --no-rebase origin stage`、不准 rebase**——rebase 會攤平合併、
+> 不報錯地弄丟只在合併 commit 裡的 SPEC（v6.0.2）；沒有合併時照舊 `git pull --rebase origin <分支>`。
 > 主目錄固定停在 `stage`、只做合流；不要在主目錄開發或 `checkout -b`（同一棵工作樹被兩條 session 寫會互相掃掉未提交的工作）。
 
 ---
