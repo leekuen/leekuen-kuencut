@@ -199,7 +199,8 @@ def build_fcpxml(el: EditList, sources: dict[str, Source], title: str) -> str:
     for i, (a, b, c) in enumerate(spine):
         inner = "".join(attached[i])
         if c is None:
-            body.append(f'<gap name="空白" offset="{_t(_secs(el, a))}" start="0s" duration="{_t(_secs(el, b - a))}">{inner}</gap>')
+            body.append(f'<gap name="空白" offset="{_t(_secs(el, a))}" start="0s" '
+                        f'duration="{_t(_secs(el, b - a))}">{inner}</gap>')
         else:
             body.append(clip_xml(c, _secs(el, a), inner=inner))
     total = _t(_secs(el, spine[-1][1]))
@@ -275,7 +276,8 @@ def build_guide(title: str, files: dict[str, str], el: EditList) -> str:
     fps_text = f"{fps:g}" if fps == int(fps) else f"{fps:.3f}"
     return f"""<!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>怎麼匯入 Resolve</title>
-<style>body{{font-family:"Microsoft JhengHei",sans-serif;max-width:720px;margin:32px auto;padding:0 20px;line-height:1.7;color:#222}}
+<style>body{{font-family:"Microsoft JhengHei",sans-serif;max-width:720px;margin:32px auto;padding:0 20px;
+line-height:1.7;color:#222}}
 h1{{font-size:24px}}h2{{font-size:18px;margin-top:28px}}code{{background:#f2f2f2;padding:1px 6px;border-radius:4px}}
 li{{margin:6px 0}}.note{{background:#fff7e0;border-left:4px solid #e0a800;padding:8px 12px}}</style></head>
 <body>
@@ -286,7 +288,8 @@ li{{margin:6px 0}}.note{{background:#fff7e0;border-left:4px solid #e0a800;paddin
 <li><code>{escape(files["srt"])}</code>：字幕檔</li>
 <li><code>{escape(files["otio"])}</code>：另一種格式的時間軸檔（上面那個匯入不了時再用）</li>
 </ul>
-<p class="note">素材沒有複製到這裡：時間軸直接指向專案資料夾裡的原始素材。<b>專案資料夾不要搬走或改名</b>，不然 Resolve 會找不到素材。</p>
+<p class="note">素材沒有複製到這裡：時間軸直接指向專案資料夾裡的原始素材。
+<b>專案資料夾不要搬走或改名</b>，不然 Resolve 會找不到素材。</p>
 
 <h2>1. 開一個新專案</h2>
 <ol>

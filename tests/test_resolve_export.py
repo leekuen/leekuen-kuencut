@@ -48,8 +48,9 @@ def test_export_writes_new_folder_with_four_files(project):
     out = resolve_export.export(project, title="三個讓桌面不再亂的小習慣", now=NOW)
     folder = project / "export" / "resolve" / "三個讓桌面不再亂的小習慣_2026-12-03_153000"
     assert out["folder"] == str(folder)
-    assert sorted(p.name for p in folder.iterdir()) == sorted([
-        "三個讓桌面不再亂的小習慣.fcpxml", "三個讓桌面不再亂的小習慣.otio", "三個讓桌面不再亂的小習慣.srt", "怎麼匯入 Resolve.html"])
+    name = "三個讓桌面不再亂的小習慣"
+    assert sorted(p.name for p in folder.iterdir()) == sorted(
+        [f"{name}.fcpxml", f"{name}.otio", f"{name}.srt", "怎麼匯入 Resolve.html"])
     # 既有檔案（剪輯清單、素材）一個都沒動
     assert {p: p.stat().st_mtime_ns for p in before} == before
     # 再輸出一次：另開新資料夾，不覆蓋
