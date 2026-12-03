@@ -1,0 +1,22 @@
+[project]
+name = "kuencut"
+version = "0.1.0"
+description = "創作者本人在自己 Windows 電腦上用的剪輯助手（本機執行）"
+requires-python = ">=3.11"
+dependencies = [
+    "pywebview>=5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
