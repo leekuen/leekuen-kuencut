@@ -202,7 +202,8 @@
       el("span", { class: "muted" }, "　" + lackText(r)),
     )));
 
-    const names = Object.fromEntries(f.items.map((i) => [i.id, i.name]));
+    // LK-09：上網找來的免費素材標出來源
+    const names = Object.fromEntries(f.items.map((i) => [i.id, i.stock ? "免費素材・" + i.stock.provider_label : i.name]));
     $("footage-rows").replaceChildren(...f.rows.map((r) => {
       const li = el("li", { class: "row-item", "data-row": r.row },
         el("div", { class: "row-head" },
@@ -235,6 +236,7 @@
       const li = el("li", { class: "item" + (it.status === "missing" ? " item-missing" : "") });
       const head = el("div", { class: "item-head" },
         el("span", { class: "item-name" }, it.name),
+        it.stock ? el("span", { class: "chip" }, "免費素材・" + it.stock.provider_label) : null,
         el("span", { class: "muted small" }, it.kind === "photo" ? "照片" : mmss(it.duration)),
         it.status === "missing" ? el("span", { class: "badge badge-bad" }, "✕ 找不到檔案") : null,
         it.status === "changed" ? el("span", { class: "badge badge-warn" }, "⚠ 原始檔被改過") : null,
@@ -267,6 +269,7 @@
       li.append(head, controls);
       return li;
     }));
+    document.dispatchEvent(new CustomEvent("kuencut:footage-rendered", { detail: f }));  // LK-09 找免費素材接在這之後畫
   }
 
   let dragItem = null;
@@ -567,6 +570,7 @@
 
   // ── 對外 ──
   window.kuencutWork = {
+    reloadFootage: () => loadFootage(),  // LK-09
     open(p) {
       project = p;
       footage = null;

@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="app.css">
   <link rel="stylesheet" href="verify.css">
   <link rel="stylesheet" href="versions.css">
+  <link rel="stylesheet" href="stock.css">
 </head>
 <body>
   <header class="topbar">
@@ -356,6 +357,45 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-stock-keys" aria-labelledby="dlg-stock-keys-title">
+    <form id="form-stock-keys" method="dialog">
+      <h2 id="dlg-stock-keys-title">素材站金鑰</h2>
+      <p>Pexels 和 Pixabay 的影片、照片都免費、可商用。各要一把免費金鑰，填一家就能用。</p>
+      <ol class="stock-steps">
+        <li>打開 <a href="https://www.pexels.com/api/" target="_blank" rel="noopener noreferrer">Pexels 金鑰頁</a>，註冊後複製「Your API Key」那一串。</li>
+        <li>打開 <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener noreferrer">Pixabay 說明頁</a>，登入後往下找到「key」後面那一串，複製。</li>
+        <li>貼到下面，按「儲存」。</li>
+      </ol>
+      <label for="stock-key-pexels">Pexels 金鑰</label>
+      <div class="field-row">
+        <input id="stock-key-pexels" type="password" autocomplete="off" spellcheck="false">
+        <button type="button" class="btn btn-text btn-small" id="btn-clear-pexels" hidden>清掉</button>
+      </div>
+      <label for="stock-key-pixabay">Pixabay 金鑰</label>
+      <div class="field-row">
+        <input id="stock-key-pixabay" type="password" autocomplete="off" spellcheck="false">
+        <button type="button" class="btn btn-text btn-small" id="btn-clear-pixabay" hidden>清掉</button>
+      </div>
+      <p class="muted small">金鑰只存在這台電腦，不會放進專案資料夾。</p>
+      <p id="stock-keys-error" class="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-text" data-close>取消</button>
+        <button type="submit" class="btn btn-primary" id="btn-save-keys" disabled>儲存</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-stock-preview" class="stock-preview" aria-labelledby="dlg-stock-preview-title">
+    <h2 id="dlg-stock-preview-title">預覽</h2>
+    <div id="stock-preview-media" class="stock-preview-media"></div>
+    <p id="stock-preview-credit" class="muted small"></p>
+    <p id="stock-preview-error" class="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-text" data-close>取消</button>
+      <button type="button" class="btn btn-primary" id="btn-stock-use">用這個</button>
+    </div>
+  </dialog>
+
   <dialog id="dlg-remind" aria-labelledby="dlg-remind-title">
     <h2 id="dlg-remind-title">輸出前提醒</h2>
     <p id="remind-text"></p>
@@ -380,5 +420,6 @@
   <script src="verify.js"></script>
   <script src="versions.js"></script>
   <script src="flow.js"></script>
+  <script src="stock.js"></script>
 </body>
 </html>
