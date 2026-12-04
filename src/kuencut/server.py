@@ -20,14 +20,26 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from kuencut import claude_cli, cutting, footage, jobs, media, progress, projects, script_room, verify_export_api, versions_api
+from kuencut import (
+    cards,
+    claude_cli,
+    cutting,
+    footage,
+    jobs,
+    media,
+    progress,
+    projects,
+    script_room,
+    verify_export_api,
+    versions_api,
+)
 from kuencut.jsonfile import FormatError
 
 UI_DIR = Path(__file__).parent / "ui"
 MAX_BODY = 512 * 1024  # 腳本表整張送回來存，要留夠
 MEDIA_DIRS = ("cut", footage.MEDIA_DIR, "versions")  # 畫面只拿得到專案裡這幾個資料夾的檔（預覽、試聽片段、工作檔、版本預覽）
 FRIENDLY = (footage.FootageError, cutting.CutError, media.MediaError, FormatError, projects.ProjectError,
-            script_room.ScriptError)
+            script_room.ScriptError, cards.CardError)
 
 
 class App:
@@ -48,6 +60,22 @@ def _open_with_default_app(path: Path) -> None:
         import webbrowser
 
         webbrowser.open(path.as_uri())
+
+
+def _cards_summary(folder: Path) -> dict:
+    """剪輯頁的圖卡清單（LK-10）：每張在第幾秒、哪一句、什麼樣式、什麼字。"""
+    from kuencut.formats import edit_list
+
+    path = folder / edit_list.FILENAME
+    try:
+        el = edit_list.load(path) if path.exists() else None
+    except FormatError:
+        el = None
+    try:
+        sheet = footage.read_sheet(folder)
+    except FormatError:
+        sheet = None
+    return cards.summary(folder, el, sheet)
 
 
 def make_handler(app: App):
@@ -147,6 +175,7 @@ def make_handler(app: App):
                         folder = self._project(query.get("path", ""))
                         cut = cutting.load_cut(folder)
                         return self._json(HTTPStatus.OK, {"result": cut.get("result"), "choices": cut["choices"],
+                                                          "cards": _cards_summary(folder),  # LK-10
                                                           "job": self._job_json(folder)})
                     if path == "/api/job":
                         job = jobs.get(query.get("id", ""))
@@ -308,8 +337,13 @@ def make_handler(app: App):
                 changes = body.get("changes")
                 if not isinstance(changes, dict):
                     return self._error(HTTPStatus.BAD_REQUEST, "送來的修改格式不對")
+                if changes.get("cards"):  # LK-10：圖卡先檢查，不對就整批不存（剪輯的修改也還沒存）
+                    sheet = footage.read_sheet(folder)
+                    if sheet is None:
+                        return self._error(HTTPStatus.BAD_REQUEST, "還沒有腳本表")
+                    cards.update(folder, changes["cards"], sheet)
                 choices = cutting.update_choices(folder, changes, app.home)
-                return self._json(HTTPStatus.OK, {"choices": choices})
+                return self._json(HTTPStatus.OK, {"choices": choices, "cards": _cards_summary(folder)})
             return self._error(HTTPStatus.NOT_FOUND, "沒有這個功能")
 
         def _script(self, action: str, body: dict) -> None:

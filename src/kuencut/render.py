@@ -4,7 +4,7 @@
 - 畫面每一段各自精準剪出來（重新壓縮，剪點不會跳到最近的完整畫面），再無損接起來。
 - 人聲做成一條連續的音軌（以取樣點為單位剪，接點加 30 毫秒淡入淡出），最後才跟畫面合併——
   每段各自帶聲音接起來，每接一段會差幾十毫秒，越後面越不同步。
-- B-roll 疊在口播上面，字幕最後才燒上去（不會被 B-roll 蓋住）。
+- B-roll 疊在口播上面，動畫圖卡（LK-10）再疊上去，字幕最後才燒上去（不會被 B-roll、圖卡蓋住）。
 - 字幕樣式預設 @kuenatwork：Chiron GoRound Bold 58、白字黑邊、離底 470（字型放在 kuencut 設定資料夾的
   fonts\\ 裡；沒有就用 Noto Sans TC）。
 """
@@ -18,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from pathlib import Path
 
-from kuencut import media, projects
+from kuencut import cards, media, projects
 from kuencut.formats import edit_list
 
 PREVIEW = "cut/preview.mp4"
@@ -199,7 +199,18 @@ def preview(folder: Path, el: edit_list.EditList, progress=None, *, out: str = P
             f"[{cur}][ov{n}]overlay=enable='between(t,{t0:.4f},{t1:.4f})':eof_action=pass[v{n + 1}]"
         )
         cur = f"v{n + 1}"
-    fdir = str(fonts_dir()).replace("\\", "/").replace(":", "\\:")
+    # 動畫圖卡（LK-10）疊在 B-roll 上面、字幕下面；沒有圖卡就跟以前一模一樣
+    placed = cards.placed_for(folder, el)
+    for k, p in enumerate(placed):
+        idx = len(extra) + 2 + k
+        t0, t1 = p.start / fps, p.end / fps
+        inputs += ["-i", str(cards.render(folder, p, fps))]
+        chain.append(
+            f"[{idx}:v]scale={w}:{h},setpts=PTS-STARTPTS+{float(t0):.4f}/TB[cd{k}];"
+            f"[{cur}][cd{k}]overlay=enable='between(t,{float(t0):.4f},{float(t1):.4f})':eof_action=pass[c{k + 1}]"
+        )
+        cur = f"c{k + 1}"
+    fdir =str(fonts_dir()).replace("\\", "/").replace(":", "\\:")
     sub_path = str(ass).replace("\\", "/").replace(":", "\\:")
     chain.append(f"[{cur}]subtitles=filename='{sub_path}':fontsdir='{fdir}'[vout]")
     graph = tmp / "final.txt"

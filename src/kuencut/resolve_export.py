@@ -4,18 +4,22 @@
   剪點、片段順序、B-roll／照片位置照剪輯清單（與 mp4 版本用同一份剪輯清單）。
 - 字幕檔 SRT；FCPXML 另外帶一條字幕軌（Resolve 支援的話匯入時一起進來）。
 - 每次輸出一個新資料夾 `export/resolve/<片名>_<日期時間>/`，不改任何既有剪輯或素材。
+- 動畫圖卡（LK-10）：每張做成一段透明背景的影片（ProRes 4444），複製到輸出資料夾的 `圖卡/`，
+  放在 B-roll、照片上面那一層；Resolve 裡不能改圖卡的字（要改回 kuencut 改了再輸出）。
 - 不從程式遙控 Resolve（外部遙控是 Studio 付費版功能）。
 """
 
 from __future__ import annotations
 
 import json
+import shutil
 from dataclasses import dataclass
 from datetime import datetime
 from fractions import Fraction
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
+from kuencut import cards
 from kuencut.formats import edit_list as edit_list_fmt
 from kuencut.formats.edit_list import Clip, EditList
 from kuencut.jsonfile import FormatError
@@ -23,9 +27,10 @@ from kuencut.verify import media
 
 EXPORT_DIR = ("export", "resolve")
 GUIDE_NAME = "怎麼匯入 Resolve.html"
+CARDS_DIR = "圖卡"
 
 # B-roll 疊在口播上面一層、照片再上面一層（與 mp4 一樣：上層蓋住下層）
-_LANE = {"broll": 1, "photo": 2}
+_LANE = {"broll": 1, "photo": 2, "card": 3}  # 圖卡（LK-10）在最上面
 
 
 class ExportError(Exception):
@@ -136,7 +141,7 @@ def _spine(el: EditList) -> list[tuple[int, int, Clip | None]]:
     return items
 
 
-def build_fcpxml(el: EditList, sources: dict[str, Source], title: str) -> str:
+def build_fcpxml(el: EditList, sources: dict[str, Source], title: str, card_clips: list[Clip] = ()) -> str:
     frame = _t(Fraction(el.fps_den, el.fps_num))
     res = [f'<format id="r0" name="kuencut {el.width}x{el.height}" frameDuration="{frame}" '
            f'width="{el.width}" height="{el.height}"/>']
@@ -171,7 +176,8 @@ def build_fcpxml(el: EditList, sources: dict[str, Source], title: str) -> str:
                 f'duration="{dur}" tcFormat="NDF"{enable}>{inner}</asset-clip>')
 
     spine = _spine(el)
-    overlays = sorted((c for c in el.clips if c.track in _LANE), key=lambda c: c.timeline_in)
+    overlays = sorted((c for c in [*el.clips, *card_clips] if c.track in _LANE), key=lambda c: c.timeline_in)
+    cap_lane = 4 if card_clips else 3  # 字幕在所有畫面層的上面
     subs = sorted(((s, c) for c in el.clips for s in c.subtitles), key=lambda x: x[0].start)
 
     def parent_of(frame_no: int) -> int:
@@ -188,7 +194,7 @@ def build_fcpxml(el: EditList, sources: dict[str, Source], title: str) -> str:
         a, _b, parent = spine[i]
         local = (_secs(el, parent.source_in) + sources[parent.source].timecode) if parent else Fraction(0)
         attached[i].append(
-            f'<caption lane="3" offset="{_t(local + _secs(el, s.start - a))}" name={quoteattr(s.text)} start="0s" '
+            f'<caption lane="{cap_lane}" offset="{_t(local + _secs(el, s.start - a))}" name={quoteattr(s.text)} start="0s" '
             f'duration="{_t(_secs(el, s.end - s.start))}" role="SRT?captionFormat=SRT.zh-TW">'
             f'<text placement="bottom"><text-style ref="ts{n}">{escape(s.text)}</text-style></text>'
             f'<text-style-def id="ts{n}"><text-style font="Helvetica" fontSize="13" fontColor="1 1 1 1" '
@@ -223,7 +229,7 @@ def _range(start: Fraction, dur: Fraction, rate: Fraction) -> dict:
     return {"OTIO_SCHEMA": "TimeRange.1", "start_time": _rt(start, rate), "duration": _rt(dur, rate)}
 
 
-def build_otio(el: EditList, sources: dict[str, Source], title: str) -> str:
+def build_otio(el: EditList, sources: dict[str, Source], title: str, card_clips: list[Clip] = ()) -> str:
     rate = el.fps
     total = max(c.timeline_out for c in el.clips)
 
@@ -257,6 +263,7 @@ def build_otio(el: EditList, sources: dict[str, Source], title: str) -> str:
         track("口播", "Video", narr),
         track("B-roll", "Video", [c for c in el.clips if c.track == "broll"]),
         track("照片", "Video", [c for c in el.clips if c.track == "photo"]),
+        *([track("圖卡", "Video", list(card_clips))] if card_clips else []),
         track("口播聲音", "Audio", [c for c in narr if sources[c.source].has_audio]),
     ]
     doc = {
@@ -271,9 +278,16 @@ def build_otio(el: EditList, sources: dict[str, Source], title: str) -> str:
 
 # ── 說明 ──
 
-def build_guide(title: str, files: dict[str, str], el: EditList) -> str:
+def build_guide(title: str, files: dict[str, str], el: EditList, n_cards: int = 0) -> str:
     fps = float(el.fps)
     fps_text = f"{fps:g}" if fps == int(fps) else f"{fps:.3f}"
+    card_li = card_layer = card_note = ""
+    if n_cards:
+        card_li = (f'<li><code>{CARDS_DIR}</code> 資料夾：{n_cards} 張動畫圖卡，每張是一段透明背景的小影片'
+                   '（時間軸會自動用到，不用另外匯入）</li>\n')
+        card_layer = "、動畫圖卡在 V4（背景是透明的，看得到下面的畫面）"
+        card_note = ('<li class="note">圖卡在 Resolve 裡是影片，<b>不能直接改上面的字</b>。'
+                     '要改字、換樣式或拿掉，回 kuencut 的「剪輯」頁改好、套用，再重新輸出一次。</li>')
     return f"""<!DOCTYPE html>
 <html lang="zh-Hant"><head><meta charset="utf-8"><title>怎麼匯入 Resolve</title>
 <style>body{{font-family:"Microsoft JhengHei",sans-serif;max-width:720px;margin:32px auto;padding:0 20px;
@@ -287,7 +301,7 @@ li{{margin:6px 0}}.note{{background:#fff7e0;border-left:4px solid #e0a800;paddin
 <li><code>{escape(files["fcpxml"])}</code>：時間軸檔（匯入這個）</li>
 <li><code>{escape(files["srt"])}</code>：字幕檔</li>
 <li><code>{escape(files["otio"])}</code>：另一種格式的時間軸檔（上面那個匯入不了時再用）</li>
-</ul>
+{card_li}</ul>
 <p class="note">素材沒有複製到這裡：時間軸直接指向專案資料夾裡的原始素材。
 <b>專案資料夾不要搬走或改名</b>，不然 Resolve 會找不到素材。</p>
 
@@ -319,7 +333,8 @@ li{{margin:6px 0}}.note{{background:#fff7e0;border-left:4px solid #e0a800;paddin
 <h2>4. 檢查一下</h2>
 <ul>
 <li>從頭播一遍：片段順序、B-roll 出現的位置、字幕，應該和你在 kuencut 剪好的一樣。</li>
-<li>口播在 V1，B-roll 在 V2、照片在 V3；B-roll 本身的聲音沒有帶進來（只有口播的聲音）。</li>
+<li>口播在 V1，B-roll 在 V2、照片在 V3{card_layer}；B-roll 本身的聲音沒有帶進來（只有口播的聲音）。</li>
+{card_note}
 <li>如果某個片段變成紅色、顯示「Media Offline」，是素材被搬走或改名了：把專案資料夾放回原位再打開。</li>
 </ul>
 <p>有問題就把 Resolve 的畫面截圖給協助你的人。</p>
@@ -349,6 +364,8 @@ def export(project: Path, edit_list_name: str = edit_list_fmt.FILENAME, *, title
         raise ExportError("剪輯清單是空的，沒有東西可以輸出")
     title = title.strip() or project.name
     sources = _sources(project, el)
+    placed = cards.placed_for(project, el)
+    rendered = [cards.render(project, p, el.fps) for p in placed]  # 先做好，做失敗就不留半個輸出資料夾
     name = _safe_name(title)
     stamp = (now or datetime.now()).strftime("%Y-%m-%d_%H%M%S")
     folder = project.joinpath(*EXPORT_DIR, f"{name}_{stamp}")
@@ -357,15 +374,35 @@ def export(project: Path, edit_list_name: str = edit_list_fmt.FILENAME, *, title
         folder = project.joinpath(*EXPORT_DIR, f"{name}_{stamp}_{n}")
         n += 1
     files = {"fcpxml": f"{name}.fcpxml", "otio": f"{name}.otio", "srt": f"{name}.srt", "guide": GUIDE_NAME}
-    content = {
-        "fcpxml": build_fcpxml(el, sources, title),
-        "otio": build_otio(el, sources, title),
-        "srt": build_srt(el),
-        "guide": build_guide(title, files, el),
-    }
     folder.mkdir(parents=True)
+    try:
+        return _write(project, folder, el, sources, title, files, placed, rendered)
+    except BaseException:
+        shutil.rmtree(folder, ignore_errors=True)  # 不留下半個輸出資料夾
+        raise
+
+
+def _write(project: Path, folder: Path, el: EditList, sources: dict[str, Source], title: str, files: dict[str, str],
+           placed: list, rendered: list[Path]) -> dict:
+    card_clips: list[Clip] = []
+    if placed:
+        # 圖卡影片複製到這次的輸出資料夾：時間軸指向這裡，之後在 kuencut 改圖卡也不會改到這一份
+        (folder / CARDS_DIR).mkdir()
+        for k, (p, src) in enumerate(zip(placed, rendered, strict=True), start=1):
+            dst = folder / CARDS_DIR / f"圖卡{k:02d}_第{p.card.row}列.mov"
+            shutil.copyfile(src, dst)
+            card_clips.append(Clip(id=f"g{k:03d}", track="card", source=dst.relative_to(project).as_posix(),
+                                   source_in=0, source_out=p.length, timeline_in=p.start, script_row=p.card.row))
+        sources.update(_sources(project, EditList(fps_num=el.fps_num, fps_den=el.fps_den, width=el.width,
+                                                  height=el.height, clips=card_clips)))
+    content = {
+        "fcpxml": build_fcpxml(el, sources, title, card_clips),
+        "otio": build_otio(el, sources, title, card_clips),
+        "srt": build_srt(el),
+        "guide": build_guide(title, files, el, len(card_clips)),
+    }
     for kind, fname in files.items():
         # SRT 用 UTF-8 加 BOM：Resolve 與 Windows 的字幕工具才不會把中文讀成亂碼
         encoding = "utf-8-sig" if kind == "srt" else "utf-8"
         (folder / fname).write_text(content[kind], encoding=encoding, newline="\n" if kind != "srt" else "\r\n")
-    return {"folder": str(folder), "files": files}
+    return {"folder": str(folder), "files": files, "cards": len(card_clips)}
