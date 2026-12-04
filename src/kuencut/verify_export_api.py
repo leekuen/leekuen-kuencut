@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import threading
+import time
 from dataclasses import asdict
 from http import HTTPStatus
 from pathlib import Path
@@ -85,14 +86,26 @@ def _start(p: projects.Project, after_fix: str = "") -> dict:
             state, error = "error", str(exc)
         except Exception as exc:  # noqa: BLE001 — 背景執行緒的錯誤一定要回到畫面，不能默默消失
             state, error = "error", f"驗證中途出錯了（{type(exc).__name__}：{exc}）"
-        with _lock:
-            job.update(state=state, error=error, step="")
         if state == "done" and p.stage in ("script", "footage", "edit"):
             p.stage = "verify"
-            projects.write_project(p)
+            _write_project(p)  # 先記好進度再說「完成」：畫面看到完成就會重讀專案
+        with _lock:
+            job.update(state=state, error=error, step="")
 
     threading.Thread(target=work, name="kuencut-verify", daemon=True).start()
     return job
+
+
+def _write_project(p: projects.Project, tries: int = 10) -> None:
+    """Windows 上畫面剛好在讀專案檔時，換檔會被拒（WinError 5）：等一下再試，最後還是不行就算了（只是進度標記）。"""
+    for i in range(tries):
+        try:
+            projects.write_project(p)
+            return
+        except PermissionError:
+            if i == tries - 1:
+                return
+            time.sleep(0.05 * (i + 1))
 
 
 def _inside_export(p: projects.Project, path: str) -> Path:

@@ -26,6 +26,7 @@ class Word:
 
 
 Transcriber = Callable[[Path, str], list[Word]]
+CACHE_VERSION = 2  # 轉法改了就加一：舊的快取（例如用整段腳本當提示詞轉壞的）不再沿用
 
 _model = None
 _model_lock = threading.Lock()
@@ -90,7 +91,7 @@ def whisper_transcribe(wav: Path, prompt: str = "") -> list[Word]:
     try:
         segments, _info = model.transcribe(
             str(wav), language="zh", word_timestamps=True, initial_prompt=prompt or None,
-            vad_filter=True, vad_parameters={"min_silence_duration_ms": 300},
+            vad_filter=True, vad_parameters={"min_silence_duration_ms": 300}, condition_on_previous_text=False,
         )
         words = [Word(_to_traditional(w.word), float(w.start), float(w.end)) for seg in segments for w in (seg.words or [])]
     except RuntimeError as exc:
@@ -107,7 +108,7 @@ def whisper_transcribe(wav: Path, prompt: str = "") -> list[Word]:
 
 
 def cached_transcribe(wav: Path, prompt: str, cache_dir: Path, transcriber: Transcriber | None = None) -> list[Word]:
-    digest = hashlib.sha256(wav.read_bytes() + prompt.encode("utf-8")).hexdigest()[:24]
+    digest = hashlib.sha256(wav.read_bytes() + f"{CACHE_VERSION}|{prompt}".encode()).hexdigest()[:24]
     cache = cache_dir / f"transcript-{digest}.json"
     if cache.exists():
         try:
