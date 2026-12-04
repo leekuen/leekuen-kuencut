@@ -126,13 +126,27 @@ def refine_onset(envelope: list[float], t: float, *, lo: float | None = None, hi
     return min(found, key=lambda f: (-round(f[1], 1), abs(f[0] - t)))[0]
 
 
-def _onset(c: HeardChar, envelope: list[float] | None) -> float:
+NEIGHBOR_GAP = 0.05  # 秒；找開口的範圍至少離前一個字、後一個詞這麼遠
+
+
+def _onset(c: HeardChar, envelope: list[float] | None, prev: HeardChar | None = None,
+           next_word: float | None = None) -> float:
+    """開口那一刻。找的範圍不能跨過前一個字（那是上一句還在講）、也不能跨過下一個詞的開頭——
+    真人連著講話時，範圍一跨過去，「前面安靜最久」的那一刻常常是上一句或下一個詞的開口（真實片實測誤報 0.5～0.7 秒）。"""
     if not envelope:
         return c.start
     if c.first_in_word:
         # 詞的開頭：真正開口在這個詞的時間範圍內（前面可能吃掉了一段停頓）
-        return refine_onset(envelope, c.word_start, lo=c.word_start - 0.35, hi=max(c.word_end, c.word_start + 0.35))
-    return refine_onset(envelope, c.start, lo=c.start - 0.15, hi=c.start + 0.2)
+        t, lo, hi = c.word_start, c.word_start - 0.35, max(c.word_end, c.word_start + 0.35)
+    else:
+        t, lo, hi = c.start, c.start - 0.15, c.start + 0.2
+    if prev is not None:
+        lo = max(lo, prev.start + NEIGHBOR_GAP)
+    if next_word is not None:
+        hi = min(hi, next_word - NEIGHBOR_GAP)
+    if hi <= lo:
+        return t
+    return refine_onset(envelope, min(max(t, lo), hi), lo=lo, hi=hi)
 
 
 @dataclass
@@ -168,7 +182,8 @@ def align(el: EditList, words: list[Word], envelope: list[float] | None = None) 
             pos_in_sub, b = mine[0]
             # 句首幾個字沒對上（例：「試」聽成「是」）：往前推回句首那個字的位置
             first = max(b - pos_in_sub, prev_last + 1, 0)
-            onset = _onset(heard[first], envelope)
+            nxt = next((h.word_start for h in heard[first + 1:] if h.first_in_word), None)
+            onset = _onset(heard[first], envelope, heard[first - 1] if first > 0 else None, nxt)
             prev_last = mine[-1][1]
         a_s, b_s = el.frames_to_seconds(r.start), el.frames_to_seconds(r.end)
         heard_here = "".join(c.ch for c in heard if a_s - 0.05 <= c.start < b_s)
@@ -187,19 +202,19 @@ def _previous(el: EditList, ref: SubRef) -> tuple[str, int, int, int] | None:
 
 
 def _fix(el: EditList, ref: SubRef, onset_frames: int) -> dict | None:
-    """把這句的開始移到開口那一刻。前一句的結尾剛好接著這句時（中間沒空檔），交界一起移：
+    """把這句的開始移到開口那一刻。移過去會蓋到前一句時（兩句原本貼著，或中間只隔一小段），
     前一句只縮短結尾，文字與開始不變——否則兩句會疊在一起。其他句子一律不動。"""
     clip = next(c for c in el.clips if c.id == ref.clip)
     prev = _previous(el, ref)
     lo = clip.timeline_in
-    touching = prev is not None and prev[3] == ref.start
     if prev is not None:
-        lo = max(lo, prev[2] + 1 if touching else prev[3])
+        # 前一句至少留 1 格；開口落在前一句的時間裡（不管兩句原本是貼著還是隔一小段），前一句的結尾就縮到開口那一刻
+        lo = max(lo, prev[2] + 1)
     new_start = min(max(onset_frames, lo), ref.end - 1)
     if new_start == ref.start:
         return None
     fix: dict = {"clip": ref.clip, "subtitle": ref.index, "start": new_start, "end": ref.end}
-    if touching and new_start < ref.start:
+    if prev is not None and new_start < prev[3]:
         fix["previous"] = {"clip": prev[0], "subtitle": prev[1], "end": new_start}
     return fix
 
@@ -232,10 +247,13 @@ def check(el: EditList, words: list[Word], envelope: list[float] | None = None,
             continue
         later = drift > 0
         fix = _fix(el, r, onset_frames)
+        moved = abs(el.frames_to_seconds(r.start - fix["start"])) if fix else 0.0
+        reach = ("對上開口的那一刻" if fix and fix["start"] == onset_frames
+                 else "能移的最多就這樣（前一句至少要留一格），剩下的要手動調")
         issues.append(Issue(
             id=f"sub-sync:{r.clip}:{r.index}", kind=SYNC, seconds=round(at, 2),
             problem=f"字幕比聲音{'晚' if later else '早'} {abs(drift):.2f} 秒出現：{label}",
-            suggestion=(f"把這句字幕{'提早' if later else '延後'} {abs(drift):.2f} 秒，對上開口的那一刻"
+            suggestion=(f"把這句字幕{'提早' if later else '延後'} {moved:.2f} 秒，{reach}"
                         + ("（前一句字幕的結尾跟著提早，不然兩句會疊在一起）" if fix and "previous" in fix else "")
                         if fix else "這句已經貼著前一句的開頭，沒辦法自動對齊，要手動調整"),
             fix=fix,
