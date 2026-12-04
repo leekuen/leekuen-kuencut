@@ -60,7 +60,11 @@ def make_project(media_dir, tmp_path, sub2_start=60):
     return proj
 
 
-def fake_transcriber(_wav, _prompt):
+PROMPTS: list[str] = []
+
+
+def fake_transcriber(_wav, prompt):
+    PROMPTS.append(prompt)
     # 逐字稿工具的習慣：把句前的停頓算進下一個詞（「每天」從 1.1 秒算起，實際 1.6 秒才開口）
     return [Word("你的桌面", 0.1, 0.6), Word("是不是", 0.6, 1.1), Word("每天下班", 1.1, 2.2), Word("都長這樣", 2.2, 3.1),
             Word("留言", 3.4, 4.2), Word("告訴我", 4.2, 5.9)]
@@ -152,3 +156,11 @@ def test_bad_names_are_refused(media_dir, tmp_path):
         run(proj, edit_list_name="../x.json")
     with pytest.raises(engine.VerifyError):
         run(proj, media_file="C:/x.mp4")
+
+
+def test_transcribe_prompt_is_short_not_the_whole_script(media_dir, tmp_path):
+    # 把整段腳本當提示詞，真實成品只轉出 60 個字、9 成字幕被誤標「沒講到」：提示詞只放固定一句＋英文專有名詞
+    PROMPTS.clear()
+    run(make_project(media_dir, tmp_path, sub2_start=48))
+    assert PROMPTS and all("每天下班都長這樣" not in p for p in PROMPTS)
+    assert all(p.startswith("以下是繁體中文的內容。") for p in PROMPTS)

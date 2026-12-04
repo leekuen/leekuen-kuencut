@@ -152,3 +152,23 @@ def test_reminder_when_part_was_not_verified(tmp_path):
     report.save_report(tmp_path, r)
     rem = engine.export_reminder(tmp_path)
     assert rem["remind"] and "1 項沒驗到" in rem["message"] and "字幕沒有對過" in rem["message"]
+
+
+def test_stage_write_retries_when_windows_has_the_file_open(svc, monkeypatch):
+    # 畫面輪詢時正在讀專案檔，Windows 會拒絕換檔（WinError 5）：要重試，不能讓進度停在前一步
+    app, base, proj = svc
+    shutil.copy(SAMPLE, proj.path / "edit_list.json")
+    monkeypatch.setattr(verify_export_api, "RUN", fake_run([]))
+    real, fails = projects.write_project, [2]
+
+    def flaky(p):
+        if fails[0]:
+            fails[0] -= 1
+            raise PermissionError(5, "存取被拒")
+        real(p)
+
+    monkeypatch.setattr(projects, "write_project", flaky)
+    call(base, "/api/verify/start", app.token, {"project": str(proj.path)})
+    st = wait_done(app, base, proj)
+    assert st["job"]["state"] == "done" and fails[0] == 0
+    assert projects.read_project(proj.path).stage == "verify"

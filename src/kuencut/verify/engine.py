@@ -7,6 +7,7 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
+from kuencut import transcribe as footage_transcribe
 from kuencut.formats import edit_list as edit_list_fmt
 from kuencut.formats import script_sheet as script_sheet_fmt
 from kuencut.formats.edit_list import EditList
@@ -110,9 +111,11 @@ def run_verification(
                 raise VerifyError(str(exc)) from None
 
         say("重新轉一次逐字稿")
-        prompt = "，".join(r.line for r in sheet.rows if r.line) if sheet else ""
+        # 提示詞跟素材轉逐字稿同一套：一句固定的繁體中文＋腳本裡的英文專有名詞。
+        # 不能把腳本整段塞進去——實測真實的 2 分鐘成品只轉出 60 個字（模型以為講過了就跳過），9 成字幕被誤標「沒講到」。
+        prompt = footage_transcribe.prompt_for([r.line for r in sheet.rows if r.line] if sheet else [])
         try:
-            words = cached_transcribe(wav, prompt[:400], cache_dir, transcriber)
+            words = cached_transcribe(wav, prompt, cache_dir, transcriber)
         except Exception as exc:  # noqa: BLE001 — 轉逐字稿失敗也要把其他檢查交出去
             words = []
             hint = str(exc) if "pip install" in str(exc) else "可能少裝了元件，或電腦太忙，重新驗證一次看看"
