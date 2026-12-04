@@ -76,6 +76,17 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "matcher": "mcp__.*Claude_Browser__.*|mcp__.*claude-in-chrome__.*|mcp__.*computer-use__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/visible-browser-gate-hook.sh",
+            "statusMessage": "檢查會不會佔用使用者的螢幕",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "SessionStart": [

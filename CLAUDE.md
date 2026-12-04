@@ -38,6 +38,10 @@ hook 附上的即時狀態只當「這段時間變了什麼」的參考。
 - **在別的工作樹做事，就要在那裡重跑一次簡報**：`scripts/agent-status.sh` 會 `cd` 到**自己所屬的 repo**，
   所以開場 hook 報的永遠是 session 根目錄那一棵。拿根目錄的簡報當另一棵樹的現況，會落後整合分支而不自知，
   一路做到合流才炸出票號或版號撞號。**換工作樹＝換現況，簡報要重跑。**
+- **看畫面用背景瀏覽器，不佔用使用者的螢幕**：走查、截圖、看示意圖一律用 `scripts/headless_app.py`（背景 Chrome，不開視窗，
+  截圖自己用 Read 看）；Claude app 內建的瀏覽器窗格、使用者的 Chrome、桌面操作由 PreToolUse 閘門擋。
+  背景瀏覽器做不到的（DaVinci Resolve、kuencut 視窗的選檔／拖放）先問使用者能不能接管畫面，他明講同意才照擋下訊息建
+  只對這個 session 有效的 `cache/visible-browser-override`、用完刪。做法見 `user-walkthrough`〈看畫面用背景瀏覽器〉。
 - **動畫面前先套 `ui-design` skill**：寫入畫面檔（`scripts/framework-config.sh` 的 `UI_PATH_GLOBS`）前
   必須先啟動 `ui-design` skill，PreToolUse 閘門會擋（確非設計工作時 `touch cache/ui-design-override` 放行、事後刪）。
   啟動時會印 🎨 banner 留痕。
@@ -63,6 +67,8 @@ hook 附上的即時狀態只當「這段時間變了什麼」的參考。
   被擋時照訊息的指令整合、當場解衝突、重跑檢查，再推。
 - PreToolUse git 波及範圍閘門：`scripts/git-scope-gate-hook.sh`——擋整批提交（`git add -A`／`.`／資料夾、
   `git commit -a`）與用 `HEAD^`／`HEAD~n` 做的 `reset`／`revert`／`rebase`；擋下時會說怎麼改寫。
+- PreToolUse 看得到的瀏覽器閘門：`scripts/visible-browser-gate-hook.sh`——Claude app 內建的瀏覽器窗格、
+  claude-in-chrome、computer-use 這三組會出現在使用者螢幕上的工具一律擋，改用 `scripts/headless_app.py`。
 - PreToolUse 檢查管線閘門：`scripts/check-pipe-gate-hook.sh`——`NO_PIPE_COMMANDS` 列的檢查指令後面接管線
   （`| tail` 之類）會被擋：結束碼會變成後面那個指令的，失敗被吞掉。
 
@@ -129,4 +135,6 @@ make hooks          # 啟用 .githooks/（每個 clone 一次；之後開發分�
 make check                         # 框架檢查＋ruff＋pytest（輸出不要接管線）
 python -m pytest tests/<檔名>      # 只跑一個測試檔
 python -m pip install ruff pytest  # 第一次使用先裝檢查工具
+python -m pip install --user playwright   # 第一次走查先裝：背景瀏覽器（用已有的 Chrome）
+python scripts/headless_app.py --shot cache/看.png --open 示範片 --step tab-cut   # 背景截一張畫面（不給 --home 用暫存示範專案）
 ```

@@ -24,6 +24,7 @@ Apple HIG／Material 的常識、Refactoring UI 的實務）。
 > **機制化**（源專案 v4.6.0 起）：寫入「畫面層檔案」（哪些路徑算，看 `scripts/framework-config.sh` 的 `UI_PATH_GLOBS`；留空＝不擋）
 > 前，PreToolUse `scripts/ui-design-gate-hook.sh` 會擋，直到本 session 啟動過本 skill（啟動時 `scripts/ui-design-mark-hook.sh` 會印 🎨 banner 留痕）。
 > 確非設計工作（如只改字串 typo）時，經使用者同意 `touch cache/ui-design-override` 放行、事後刪。
+> **自己看示意圖**用背景瀏覽器截圖（`scripts/headless_app.py` 的 `open_app()` 之後 `app.page.goto("file:///…")`、`app.shot(…)`，見 `user-walkthrough`〈看畫面用背景瀏覽器〉），不用會出現在使用者螢幕上的瀏覽器窗格。
 > **示意圖**固定放 `cache/demos/`（`cache/` 不進版控）；圖上的每一句字先照 `07-restraint.md`「這句話在做什麼工作」那張表分類、
 > 再照 `ux-writing` 寫——第一次寫 `cache/demos/` 的示意圖時 `scripts/mockup-text-gate-hook.sh` 會先擋一次、把那張表推到眼前。
 

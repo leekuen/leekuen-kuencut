@@ -30,6 +30,7 @@ ui-design-mark-hook.sh    PreToolUse    Skill
 git-sync-gate-hook.sh     PreToolUse    Bash
 git-scope-gate-hook.sh    PreToolUse    Bash
 check-pipe-gate-hook.sh   PreToolUse    Bash
+visible-browser-gate-hook.sh  PreToolUse  mcp__.*Claude_Browser__.*,mcp__.*claude-in-chrome__.*,mcp__.*computer-use__.*
 '
 
 fail=0

@@ -108,7 +108,8 @@ prompt 附上**已審的提案檔路徑**和**落地的 diff**，明講要逐條
 - 審示意圖（畫面＋背後的規則草稿）：第二行寫「階段：示意圖」。
 - 落地那輪：第一行寫「第 N 輪（接續提案審查）」（輪數接著提案那幾輪往下數），附已審的提案檔路徑和落地的 diff。
 - 某輪必改 0 就停；落地那輪不因提案那幾輪已 0 而省略（見上一節）。
-- 改派 general-purpose（要瀏覽器、要核對工具參數時），或沒有 Claude Code（例：Codex）：把 agent 檔的內文貼進 prompt，並指定用最強的模型（貼內文帶不到 agent 檔的 model 與 tools 設定）。
+- 要看畫面：prompt 寫明用 `scripts/headless_app.py`（背景瀏覽器；看得到的瀏覽器工具會被閘門擋，subagent 也一樣）。
+- 改派 general-purpose（要核對工具參數時），或沒有 Claude Code（例：Codex）：把 agent 檔的內文貼進 prompt，並指定用最強的模型（貼內文帶不到 agent 檔的 model 與 tools 設定）。
 - 改了這個 agent 檔之後的落地審查：在改檔那棵工作樹開新 session 再派，或改派 general-purpose 並把那份的內文貼進 prompt。在同一個 session 裡派，可能派到改之前的版本（agent 檔從工作目錄往上找到 repo 根為止、只監看開場時就在的資料夾；源專案實測從主目錄開、中途進工作樹的 session 一直派到舊版）。
 
 ### 5. 版號 + 決策紀錄（強制）

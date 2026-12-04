@@ -74,6 +74,7 @@ skill 跑在主對話裡，看得見整段對話，也就會被前面下過的�
 | git 同步閘門 | 落後遠端還要推（量的是實際要推的那一棵工作樹） |
 | git 波及範圍閘門 | `git add -A`／`.` 整批提交、`HEAD^` 這類相對指法的回退 |
 | 檢查管線閘門 | 檢查指令接 `\| tail`、`\| head` 等會吞掉失敗的管線（`NO_PIPE_COMMANDS`） |
+| 看得到的瀏覽器閘門 | agent 用會出現在你螢幕上的瀏覽器或桌面操作工具；看畫面改用背景瀏覽器 `scripts/headless_app.py`（第一次先 `python -m pip install --user playwright`） |
 
 閘門有沒有正確接上，`make check` 會用 `hooks-wiring-lint` 檢查。
 
@@ -90,6 +91,7 @@ make check                          # 跑所有檢查（= CI），輸出不要�
 make confirm-lint / walkthrough-lint   # 合流 stage 前
 make next-framework-version         # 框架版號取號（level=patch｜major）
 make hooks                          # 啟用選用的 git hooks（每個 clone 一次）
+python scripts/headless_app.py --shot cache/看.png   # 背景瀏覽器截畫面（不開視窗；先 pip install --user playwright）
 make help                           # 列出所有指令
 ```
 
@@ -98,7 +100,8 @@ make help                           # 列出所有指令
 1. 第一次用：裝好 Python 3.11 以上；再照 Claude 官方方式裝 Claude Code（PowerShell 執行
    `irm https://claude.ai/install.ps1 | iex`），然後執行 `claude auth login` 用自己的訂閱帳號登入一次。
 2. 雙擊根目錄的 `kuencut.bat`，就會打開 kuencut 視窗（第一次會自動裝 pywebview）。
-3. 開發時不想開視窗：`set PYTHONPATH=src` 後執行 `python -m kuencut --browser`，改用瀏覽器打開。
+3. 開發時不想開視窗：`set PYTHONPATH=src` 後執行 `python -m kuencut --browser`，改用瀏覽器打開（這是給人自己看的）。
+   agent 走查不用這兩種（都會出現在螢幕上），改用背景瀏覽器 `python scripts/headless_app.py --shot <檔名.png>`，第一次先 `python -m pip install --user playwright`。
 
 兩份共用格式（腳本表、剪輯清單）見 [`docs/FORMATS.md`](docs/FORMATS.md)。
 
@@ -150,7 +153,7 @@ pm 與 dev **能力相同**（都先開票、共用「分支與出貨流程」�
 | `.agents/skills/` | ✅ | 角色入口與工作流的 canonical（單一來源） |
 | `.claude/skills/` | ✅ | Claude Code adapter，只指回 canonical |
 | `.claude/agents/` | ✅ | 自訂審查 subagent（一個檔就是全部，不分 canonical／adapter） |
-| `.claude/settings.json` | ✅ | hooks（開場簡報、票務／畫面／示意圖文字／git 同步／git 波及範圍／檢查管線閘門）與權限 |
+| `.claude/settings.json` | ✅ | hooks（開場簡報、票務／畫面／示意圖文字／git 同步／git 波及範圍／檢查管線／看得到的瀏覽器閘門）與權限 |
 | `.githooks/` | ✅ | 版控內的 git hooks（每個 clone 跑一次 `make hooks` 才生效） |
 | `tickets/` | ✅ | 功能票（產品開發唯一依據） |
 | `docs/SPEC.md` | ✅ | 產品「目前實際行為」單一事實來源 |
