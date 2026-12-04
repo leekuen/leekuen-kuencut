@@ -11,9 +11,11 @@
 
 from __future__ import annotations
 
+import math
 import shutil
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from fractions import Fraction
 from pathlib import Path
 
 from kuencut import media, projects
@@ -51,7 +53,9 @@ def subtitle_font() -> str:
 
 
 def _ts(frames: int, fps) -> str:
-    cs = round(frames / fps * 100)
+    # 取「這一格前半格」的那一刻、往下取整到百分之一秒：ASS 只到百分之一秒，而字幕濾鏡拿每格時間比的時候
+    # 會有小數誤差；直接用格的時間（或四捨五入）常常差一點點沒到，字幕就晚一格出現、跟 Resolve 的 SRT 差一格
+    cs = max(0, math.floor((Fraction(frames) - Fraction(1, 2)) * 100 / Fraction(fps)))
     h, rem = divmod(cs, 360000)
     m, rem = divmod(rem, 6000)
     s, cs = divmod(rem, 100)
