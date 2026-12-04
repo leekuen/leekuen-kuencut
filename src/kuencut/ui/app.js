@@ -7,9 +7,18 @@ const TOKEN = (() => {
   return sessionStorage.getItem("kuencut-token") || "";
 })();
 
-const STAGES = [
-  ["script", "腳本"], ["footage", "素材"], ["edit", "剪輯"], ["verify", "驗證"], ["export", "輸出"],
+// 步驟條的五步（LK-08）：key 對應 /api/progress 的欄位，tab 是專案頁的分頁籤
+const STEP_DEFS = [
+  { key: "script", tab: "tab-script", todo: "定稿腳本", go: "去定稿腳本" },
+  { key: "footage", tab: "tab-footage", todo: "放素材", go: "去放素材" },
+  { key: "cut", tab: "tab-cut", todo: "剪輯", go: "去剪輯" },
+  { key: "verify", tab: "tab-verify", todo: "驗證", go: "去驗證" },
+  { key: "versions", tab: "tab-versions", todo: "做版本、輸出 mp4", go: "去做版本" },
 ];
+// 第一個還沒打勾的步驟；全部做完回傳 -1
+function nextStepIndex(steps) {
+  return steps ? STEP_DEFS.findIndex((d) => !steps[d.key]) : 0;
+}
 const NETWORK_ERROR = "連不上 kuencut 背景程式，請關掉視窗重開";
 
 const $ = (id) => document.getElementById(id);
@@ -48,16 +57,15 @@ function showError(id, message) {
   box.hidden = !message;
 }
 
-function stepsList(stage, large) {
-  const idx = STAGES.findIndex(([key]) => key === stage);
-  const ol = el("ol", { class: "steps" + (large ? " steps-large" : ""), "aria-label": "進度" });
-  STAGES.forEach(([, label], i) => {
-    const li = el("li", {}, (i < idx ? "✓ " : "") + label);
-    if (i < idx) li.className = "done";
-    if (i === idx) { li.className = "current"; li.setAttribute("aria-current", "step"); }
-    ol.append(li);
-  });
-  return ol;
+// 首頁卡片：一條細進度線＋「下一步：…」
+function cardProgress(steps) {
+  const next = nextStepIndex(steps);
+  const ol = el("ol", { class: "mini-steps", "aria-hidden": "true" });
+  STEP_DEFS.forEach((d, i) => ol.append(el("li", { class: steps && steps[d.key] ? "done" : i === next ? "next" : "" })));
+  const line = next < 0
+    ? el("span", { class: "next-line all-done" }, "✓ 已輸出 mp4")
+    : el("span", { class: "next-line" }, "下一步：" + STEP_DEFS[next].todo);
+  return [ol, line];
 }
 
 // ── 專案清單 ──
@@ -84,8 +92,7 @@ function renderProjects() {
     if (p.status === "ok") {
       list.append(el("li", {}, el("button", { type: "button", class: "project-open", onclick: () => openProjectView(p) },
         el("span", { class: "project-name" }, p.title),
-        p.script_final ? el("span", { class: "badge badge-ok" }, "✓ 腳本已定稿") : null,
-        stepsList(p.stage, false),
+        ...cardProgress(p.steps),
         el("span", { class: "path" }, p.path),
       )));
     } else {
@@ -115,7 +122,6 @@ async function forget(p, button) {
 
 function openProjectView(p) {
   $("project-title").textContent = p.title;
-  $("project-steps").replaceWith(Object.assign(stepsList(p.stage, false), { id: "project-steps" }));
   $("project-path").textContent = p.path;
   $("view-list").hidden = true;
   $("view-project").hidden = false;
@@ -391,7 +397,6 @@ function renderSummary(st) {
   if (total > REELS_MAX) line.append(el("span", { class: "hint-warn" }, `⚠ 比 Reels 建議的 ${REELS_MIN}～${REELS_MAX} 秒長`));
   line.hidden = !script.rows.length;
   if (st) {
-    if (st.stage) $("project-steps").replaceWith(Object.assign(stepsList(st.stage, false), { id: "project-steps" }));
     script.finalUnchanged = st.finalized && !st.changed_since_final;
     const fs = $("final-status");
     fs.hidden = !st.finalized;
