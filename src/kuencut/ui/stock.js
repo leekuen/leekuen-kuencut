@@ -118,7 +118,7 @@
   }
 
   // ── 畫面 ──
-  function candCard(row, c) {
+  function candCard(row, c, inUse) {
     const thumb = el("button", { type: "button", class: "stock-thumb", "aria-label": "預覽 " + KIND[c.kind] + "（" + c.provider_label + "）",
       onclick: () => openPreview(row, c) },
     el("img", { src: c.thumb, alt: "", loading: "lazy", referrerpolicy: "no-referrer" }),
@@ -126,7 +126,9 @@
     return el("li", { class: "stock-card" },
       thumb,
       el("p", { class: "small muted stock-meta" }, c.provider_label + (c.portrait ? "" : "・橫的")),
-      el("button", { type: "button", class: "btn btn-secondary btn-small stock-act", onclick: () => pick(row, c) }, "用這個"),
+      inUse
+        ? el("button", { type: "button", class: "btn btn-secondary btn-small", disabled: "" }, "用中")
+        : el("button", { type: "button", class: "btn btn-secondary btn-small stock-act", onclick: () => pick(row, c) }, "用這個"),
     );
   }
 
@@ -162,7 +164,9 @@
       for (const n of entry.notes || []) box.append(el("p", { class: "small status-warn" }, "⚠ " + n));
       if (entry.error) box.append(el("p", { class: "alert" }, "✕ " + entry.error));
       if (entry.candidates.length) {
-        box.append(el("ul", { class: "stock-grid" }, ...entry.candidates.map((c) => candCard(r.row, c))));
+        if (entry.error) box.append(el("p", { class: "muted small" }, "上一次找到的："));
+        const used = has && has.stock ? has.stock.candidate : "";
+        box.append(el("ul", { class: "stock-grid" }, ...entry.candidates.map((c) => candCard(r.row, c, c.id === used))));
       } else if (!entry.error) {
         box.append(el("p", { class: "muted small" }, "這組字找不到，換幾個英文字再找一次"));
       }
@@ -210,7 +214,10 @@
       (c.author ? "作者：" + c.author + "　" : ""),
       c.page_url ? el("a", { href: c.page_url, target: "_blank", rel: "noopener noreferrer" }, "在 " + c.provider_label + " 看原頁") : c.provider_label,
     );
-    $("btn-stock-use").disabled = busy;
+    const cur = footage.items.find((i) => i.stock && i.row === row);
+    const inUse = Boolean(cur && cur.stock.candidate === c.id);
+    $("btn-stock-use").disabled = busy || inUse;
+    $("btn-stock-use").textContent = inUse ? "用中" : "用這個";
     $("dlg-stock-preview").showModal();
   }
   $("dlg-stock-preview").addEventListener("close", () => {

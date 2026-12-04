@@ -392,7 +392,7 @@ def relink(folder: Path, item_id: str, new_path: str) -> None:
 def _stock_json(src: dict | None) -> dict | None:
     if not src:
         return None
-    return {k: src.get(k, "") for k in ("provider_label", "author", "author_url", "page_url")}
+    return {k: src.get(k, "") for k in ("provider_label", "author", "author_url", "page_url", "candidate")}
 
 
 def state(folder: Path) -> dict:
