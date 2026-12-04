@@ -11,6 +11,7 @@
 - PreToolUse git-sync-gate（`scripts/git-sync-gate-hook.sh`）：push 前落後遠端就擋，要求先 pull --rebase（還沒推的有合併 commit 時改要求 pull --no-rebase，v6.0.2）。
 - PreToolUse git-scope-gate（`scripts/git-scope-gate-hook.sh`，源專案 v4.29.0）：擋 `git add -A`／`.`／資料夾與 `HEAD^`／`HEAD~n`，逼指名到檔案與 commit 雜湊；逃生口 `cache/git-scope-override`。
 - PreToolUse check-pipe-gate（`scripts/check-pipe-gate-hook.sh`，源專案 v4.90.0）：擋把檢查指令（`NO_PIPE_COMMANDS`）接進管線的寫法；回歸測試 `scripts/check-pipe-gate-test.sh`。
+- PreToolUse visible-browser-gate（`scripts/visible-browser-gate-hook.sh`，v6.1.0）：擋 Claude app 內建瀏覽器窗格、claude-in-chrome、computer-use，看畫面改用背景瀏覽器 `scripts/headless_app.py`；逃生口 `cache/visible-browser-override`；回歸測試 `scripts/visible-browser-gate-test.sh`。
 - ticket-lint（`scripts/ticket-lint.sh`，掛 `make check` 與開場簡報 `agent-status.sh`）：票格式、一致性、與整合分支比對撞號；`TICKET_RULES_SINCE` 之後建的票另擋缺〈條件確認〉〈數字口徑〉（源專案 v5.5.0／v5.19.0，只擋忘記）；回歸測試 `scripts/ticket-tools-test.sh`。
 - `.githooks/pre-commit` 擋衝突標記；`.githooks/pre-push` 推 `stage`／`prod` 前跑衝突標記、走查交代、條件確認、bash 3.2 變數寫法（源專案 v5.39.0／v5.30.0／v5.41.0／v5.12.0，細節見該檔檔頭）。
 

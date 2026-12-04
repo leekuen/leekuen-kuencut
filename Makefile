@@ -36,6 +36,7 @@ ticket-lint: ## 票務格式與一致性檢查＋框架工具自己的測試
 	@bash scripts/hooks-wiring-lint-test.sh  # 上面那支平常都是綠的：故意接壞給它看，確認每一種都會被點名（模板內補的）
 	@bash scripts/git-scope-gate-test.sh  # git 波及範圍閘門：整批提交與 HEAD^ 要擋、指名檔案不能誤擋（源專案 v4.78.0）
 	@bash scripts/check-pipe-gate-test.sh  # 檢查指令接管線要擋、導到檔案再讀不能誤擋（源專案 v4.90.0）
+	@bash scripts/visible-browser-gate-test.sh  # 看畫面用背景瀏覽器：會佔用使用者螢幕的工具要擋、別的工具與逃生門放行（v6.1.0）
 	@bash scripts/walkthrough-record-lint-test.sh  # 推 stage 前每個 W 要交代走過或沒走（源專案 v5.30.0）
 	@bash scripts/stage-confirm-gate-test.sh  # 推 stage 前〈條件確認〉〈數字口徑〉要確認過：擋得到、例外只放行合格的（源專案 v5.41.0）
 	@bash scripts/conflict-marker-lint-test.sh  # commit／推 stage 前擋沒解掉的衝突標記：擋得到、不誤報 markdown 底線（源專案 v5.39.0）

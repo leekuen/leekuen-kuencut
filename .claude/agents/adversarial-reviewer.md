@@ -1,6 +1,6 @@
 ---
 name: adversarial-reviewer
-description: 對抗審查。提案、框架變更、檢討拿給案主拍板之前，以及落地後、併 stage 之前對照已審的提案再審一次時使用：拿著每一條結論去試著推翻，要求指到檔案:行號或指令輸出。只讀不改。派工時 description 或 prompt 第一行以「對抗審查」開頭，並寫出被審檔的完整路徑；prompt 怎麼寫見 framework SKILL〈怎麼派對抗審查〉。要瀏覽器、要核對工具參數的審查，改派 general-purpose。
+description: 對抗審查。提案、框架變更、檢討拿給案主拍板之前，以及落地後、併 stage 之前對照已審的提案再審一次時使用：拿著每一條結論去試著推翻，要求指到檔案:行號或指令輸出。只讀不改。派工時 description 或 prompt 第一行以「對抗審查」開頭，並寫出被審檔的完整路徑；prompt 怎麼寫見 framework SKILL〈怎麼派對抗審查〉。要看畫面的審查用 scripts/headless_app.py（背景瀏覽器，不佔用使用者螢幕）；要核對工具參數的審查，改派 general-purpose。
 tools: Read, Grep, Glob, Bash, WebFetch
 model: opus
 ---
@@ -9,6 +9,8 @@ model: opus
      版本註解（改這個檔要在這裡留一筆：改了什麼、為什麼）
      範本 v5.0.0 · 自源專案移植，對應源專案 v5.22.0 的 v1（之後沒有改版）。
      改了這份之後怎麼派，見 framework SKILL〈怎麼派對抗審查〉最後一條。
+     v6.1.0：description 的「要瀏覽器的審查改派 general-purpose」改成用 scripts/headless_app.py——
+       會出現在使用者螢幕上的瀏覽器工具改由閘門擋，subagent 一樣會撞到；本檔已有 Bash，跑得動背景瀏覽器。
      審查員這一側的規則來歷（源專案）：
      - 【必改】要寫得出具體情境、正常使用會走到，而且後果屬於三種之一（案主判斷錯／錯了沒人發現／整條規則失效）；
        之前同一條規則審了 6 輪、每輪都有更細的尾巴，舊格式沒有「沒問題」這個合法答案。

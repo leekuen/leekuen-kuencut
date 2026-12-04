@@ -288,6 +288,9 @@ if [ "${PIPESTATUS[0]}" -ne 0 ]; then
 fi
 
 echo "== 閘門 =="
+if [ -f cache/visible-browser-override ]; then
+  echo "  ⚠️ visible-browser-override 存在（cache/visible-browser-override）：只對寫在檔裡的那個 session 有效；用完請刪"
+fi
 if [ -f cache/hotfix-override ]; then
   # 「⚠️ hotfix-override 存在」是 team-leader skill 逐字引用的字樣，改之前先 grep 引用的地方
   echo "  ⚠️ hotfix-override 存在（cache/hotfix-override）：無票不開發閘門目前被放行！救火完成請刪除此檔並補票"
