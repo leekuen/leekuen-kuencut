@@ -180,3 +180,18 @@ def test_media_serves_only_preview_and_working_files(svc):
     assert get_raw(base, q + "&file=kuencut-project.json")[0] == 404
     assert get_raw(base, q + "&file=cut/../kuencut-project.json")[0] == 404
     assert get_raw(base, "/media?path=" + urllib.parse.quote(path) + "&file=cut/preview.mp4")[0] == 403
+
+
+def test_progress_for_listed_projects_only(svc):
+    app, base, _, tmp = svc
+    parent = tmp / "videos"
+    parent.mkdir()
+    call(base, "/api/projects", app.token, {"title": "第一支", "parent": str(parent)})
+    listed = call(base, "/api/projects", app.token)[1]["projects"][0]
+    assert listed["steps"]["script"] is False  # 首頁卡片拿得到步驟（LK-08）
+    path = urllib.parse.quote(str(parent / "第一支"))
+    status, data = call(base, "/api/progress?path=" + path, app.token)
+    assert status == 200 and set(data["steps"]) == {"script", "footage", "cut", "verify", "versions", "has_footage"}
+    other = tmp / "別人的資料夾"
+    other.mkdir()
+    assert call(base, "/api/progress?path=" + urllib.parse.quote(str(other)), app.token)[0] >= 400

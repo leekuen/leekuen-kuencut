@@ -1,6 +1,6 @@
 "use strict";
 
-// 專案頁的「素材」（LK-03）與「剪輯」（LK-04）。共用 app.js 的 api、el、$、showError、stepsList、TOKEN。
+// 專案頁的「素材」（LK-03）與「剪輯」（LK-04）。共用 app.js 的 api、el、$、showError、STEP_DEFS、nextStepIndex、TOKEN。
 (() => {
   const STATUS = {
     shot: { icon: "✓", text: "已拍到", cls: "ok" },
@@ -43,7 +43,15 @@
     else if (id === "tab-footage") loadFootage();
   }
 
-  // 打開專案時先看哪一頁：還在寫腳本→腳本；素材階段→素材；剪好之後→剪輯；驗證過→驗證與輸出；輸出過 mp4→版本
+  // 打開專案時先看哪一頁：有步驟打勾資料（首頁卡片點進來）就開「下一步」那一頁（LK-08）；
+  // 沒有的話照進度：還在寫腳本→腳本；素材階段→素材；剪好之後→剪輯；驗證過→驗證與輸出；輸出過 mp4→版本
+  function tabForProject(p) {
+    if (p.steps) {
+      const i = nextStepIndex(p.steps);
+      return STEP_DEFS[i < 0 ? STEP_DEFS.length - 1 : i].tab;
+    }
+    return tabForStage(p.stage);
+  }
   function tabForStage(stage) {
     if (stage === "script") return "tab-script";
     if (stage === "footage" || stage === "edit") return "tab-footage";
@@ -51,14 +59,26 @@
     if (stage === "export") return "tab-versions";
     return "tab-cut";
   }
+  // 切到別的步驟前：剪輯頁有沒套用的修改要先問（LK-08：步驟條和主按鈕是新的離開入口）
+  function currentTab() {
+    return TABS.find(([t]) => $(t).getAttribute("aria-selected") === "true")?.[0];
+  }
+  function goTab(id) {
+    if (currentTab() === "tab-cut" && id !== "tab-cut" && dirtyCount()) {
+      if (!confirm("剪輯頁還有修改沒套用，離開會丟掉。要離開嗎？")) return false;
+      changes = emptyChanges();
+      if (cut && cut.result) renderCut(); else updateDirty();
+    }
+    selectTab(id);
+    return true;
+  }
   for (const [tab] of TABS) {
-    $(tab).addEventListener("click", () => selectTab(tab));
+    $(tab).addEventListener("click", () => goTab(tab));
     $(tab).addEventListener("keydown", (e) => {
       if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
       const i = TABS.findIndex(([t]) => t === tab);
       const next = TABS[(i + (e.key === "ArrowRight" ? 1 : TABS.length - 1)) % TABS.length][0];
-      selectTab(next);
-      $(next).focus();
+      if (goTab(next)) $(next).focus();
     });
   }
 
@@ -99,11 +119,8 @@
     $("btn-import").textContent = busy && prefix === "footage" ? "處理中…" : "匯入素材…";
   }
 
-  async function refreshSteps() {
-    try {
-      const { project: p } = await api("/api/project?" + q());
-      $("project-steps").replaceWith(Object.assign(stepsList(p.stage, true), { id: "project-steps" }));
-    } catch { /* 進度只是顯示，拿不到不影響操作 */ }
+  function refreshSteps() {
+    if (window.kuencutFlow) window.kuencutFlow.refresh();
   }
 
   // ── 素材 ──
@@ -560,8 +577,9 @@
       for (const id of ["footage-job", "cut-job"]) $(id).hidden = true;
       $("cut-video").removeAttribute("src");
       delete $("cut-video").dataset.key;
-      selectTab(tabForStage(p.stage));
+      selectTab(tabForProject(p));
     },
+    goTab,
     canLeave() {
       if (dirtyCount() && !confirm("剪輯頁還有修改沒套用，離開會丟掉。要離開嗎？")) return false;
       clearTimeout(pollTimer);

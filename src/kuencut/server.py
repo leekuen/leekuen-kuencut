@@ -20,7 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from kuencut import claude_cli, cutting, footage, jobs, media, projects, script_room, verify_export_api, versions_api
+from kuencut import claude_cli, cutting, footage, jobs, media, progress, projects, script_room, verify_export_api, versions_api
 from kuencut.jsonfile import FormatError
 
 UI_DIR = Path(__file__).parent / "ui"
@@ -127,7 +127,14 @@ def make_handler(app: App):
                     return
                 try:
                     if path == "/api/projects":
-                        return self._json(HTTPStatus.OK, {"projects": projects.list_projects(app.home)})
+                        listed = projects.list_projects(app.home)
+                        for p in listed:  # LK-08：首頁卡片的進度線與「下一步」
+                            if p.get("status") == "ok":
+                                p["steps"] = progress.steps(Path(p["path"]))
+                        return self._json(HTTPStatus.OK, {"projects": listed})
+                    if path == "/api/progress":  # LK-08：步驟條的打勾
+                        folder = self._project(query.get("path", ""))
+                        return self._json(HTTPStatus.OK, {"steps": progress.steps(folder)})
                     if path == "/api/claude/status":
                         return self._json(HTTPStatus.OK, claude_cli.check_status(runner=app.claude_runner).to_json())
                     if path == "/api/project":

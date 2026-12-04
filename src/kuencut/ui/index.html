@@ -63,21 +63,23 @@
   </main>
 
   <main id="view-project" class="project-page script-page" hidden>
+    <!-- 頂部列（LK-08）：步驟條就是原本的分頁籤；右上角主按鈕由 flow.js 依這一頁的狀態決定 -->
     <section class="project-head">
-      <button type="button" class="btn btn-text back" id="btn-back">← 專案清單</button>
-      <h1 id="project-title"></h1>
-      <ol id="project-steps" class="steps"></ol>
-      <span id="project-path" class="path"></span>
+      <button type="button" class="btn btn-text back" id="btn-back">← 專案</button>
+      <div class="project-title-box">
+        <h1 id="project-title"></h1>
+        <span id="project-path" class="path"></span>
+      </div>
+      <!-- 腳本（LK-02，app.js）、素材與剪輯（LK-03、LK-04，work.js）、驗證與輸出（LK-05、LK-07，verify.js） -->
+      <div class="tabs" role="tablist" aria-label="步驟">
+        <button type="button" role="tab" id="tab-script" aria-controls="panel-script" aria-selected="true"><span class="n" aria-hidden="true">1</span>腳本</button>
+        <button type="button" role="tab" id="tab-footage" aria-controls="panel-footage" aria-selected="false" tabindex="-1"><span class="n" aria-hidden="true">2</span>素材</button>
+        <button type="button" role="tab" id="tab-cut" aria-controls="panel-cut" aria-selected="false" tabindex="-1"><span class="n" aria-hidden="true">3</span>剪輯</button>
+        <button type="button" role="tab" id="tab-verify" aria-controls="panel-verify" aria-selected="false" tabindex="-1"><span class="n" aria-hidden="true">4</span>驗證與輸出</button>
+        <button type="button" role="tab" id="tab-versions" aria-controls="panel-versions" aria-selected="false" tabindex="-1"><span class="n" aria-hidden="true">5</span>版本與 mp4</button>
+      </div>
+      <button type="button" class="btn btn-primary gone" id="btn-main"></button>
     </section>
-
-    <!-- 腳本（LK-02，app.js）、素材與剪輯（LK-03、LK-04，work.js）、驗證與輸出（LK-05、LK-07，verify.js） -->
-    <div class="tabs" role="tablist" aria-label="專案工作">
-      <button type="button" role="tab" id="tab-script" aria-controls="panel-script" aria-selected="true">腳本</button>
-      <button type="button" role="tab" id="tab-footage" aria-controls="panel-footage" aria-selected="false" tabindex="-1">素材</button>
-      <button type="button" role="tab" id="tab-cut" aria-controls="panel-cut" aria-selected="false" tabindex="-1">剪輯</button>
-      <button type="button" role="tab" id="tab-verify" aria-controls="panel-verify" aria-selected="false" tabindex="-1">驗證與輸出</button>
-      <button type="button" role="tab" id="tab-versions" aria-controls="panel-versions" aria-selected="false" tabindex="-1">版本與 mp4</button>
-    </div>
 
     <div id="panel-script" role="tabpanel" aria-labelledby="tab-script">
       <p id="script-load-error" class="alert" hidden></p>
@@ -186,18 +188,20 @@
         <p class="muted" id="cut-empty-text">按「開始剪輯」，程式會照腳本順序排好口播、剪掉重錄與停頓、上字幕，做一版預覽。</p>
       </div>
       <div id="cut-body" class="cut-layout" hidden>
+        <div class="cut-rows-col">
+          <h3>腳本每一列</h3>
+          <p id="cut-skipped" class="muted small" hidden></p>
+          <ol id="cut-rows" class="row-list"></ol>
+        </div>
         <div class="cut-preview">
           <video id="cut-video" controls preload="metadata"></video>
           <p id="cut-summary" class="summary"></p>
         </div>
-        <div class="cut-side">
+        <div class="cut-review-col">
           <div id="cut-reviews-box" hidden>
             <h3>要你決定的</h3>
             <ol id="cut-reviews" class="review-list"></ol>
           </div>
-          <h3>腳本每一列</h3>
-          <p id="cut-skipped" class="muted small" hidden></p>
-          <ol id="cut-rows" class="row-list"></ol>
         </div>
       </div>
       <div id="cut-apply-bar" class="apply-bar" hidden>
@@ -375,5 +379,6 @@
   <script src="work.js"></script>
   <script src="verify.js"></script>
   <script src="versions.js"></script>
+  <script src="flow.js"></script>
 </body>
 </html>
