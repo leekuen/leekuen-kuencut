@@ -285,7 +285,8 @@ def build_guide(title: str, files: dict[str, str], el: EditList, n_cards: int = 
     if n_cards:
         card_li = (f'<li><code>{CARDS_DIR}</code> 資料夾：{n_cards} 張動畫圖卡，每張是一段透明背景的小影片'
                    '（時間軸會自動用到，不用另外匯入）</li>\n')
-        card_layer = "、動畫圖卡在 V4（背景是透明的，看得到下面的畫面）"
+        # Resolve 匯入時會省掉空的層：片子沒有 B-roll／照片時圖卡會排在 V2，不一定是 V4（W3 實測）
+        card_layer = "；動畫圖卡在最上面那一層（背景是透明的，看得到下面的畫面）"
         card_note = ('<li class="note">圖卡在 Resolve 裡是影片，<b>不能直接改上面的字</b>。'
                      '要改字、換樣式或拿掉，回 kuencut 的「剪輯」頁改好、套用，再重新輸出一次。</li>')
     return f"""<!DOCTYPE html>

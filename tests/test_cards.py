@@ -267,7 +267,7 @@ def test_resolve_export_puts_cards_on_their_own_layer(tmp_path):
     names = [t["name"] for t in otio["tracks"]["children"]]
     assert names == ["口播", "B-roll", "照片", "圖卡", "口播聲音"]
     guide = (folder / resolve_export.GUIDE_NAME).read_text(encoding="utf-8")
-    assert "V4" in guide and "回 kuencut" in guide
+    assert "最上面那一層" in guide and "回 kuencut" in guide
 
 
 @needs_ffmpeg
