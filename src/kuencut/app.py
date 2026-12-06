@@ -9,11 +9,10 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import sys
 import threading
 import webbrowser
 
-from kuencut import projects, server
+from kuencut import server, startup_error
 
 
 class WindowApi:
@@ -64,13 +63,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--port", type=int, default=0)
     args = parser.parse_args(argv)
 
-    logging.basicConfig(
-        filename=projects.app_home() / "kuencut.log",
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(message)s",
-        encoding="utf-8",
-    )
-    httpd, url = server.start(server.App(), port=args.port)
+    startup_error.setup_logging()
+    try:
+        httpd, url = server.start(server.App(), port=args.port)
+    except Exception as exc:
+        startup_error.report(exc, startup_error.STAGE_SERVER)
+        return 1
     logging.info("service started on 127.0.0.1:%s", httpd.server_address[1])
 
     if args.browser:
@@ -84,13 +82,24 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         import webview
-    except ImportError:
-        logging.exception("pywebview missing")
-        print("少了 pywebview，請先執行：python -m pip install pywebview", file=sys.stderr)
+    except Exception as exc:
+        startup_error.report(exc, startup_error.STAGE_IMPORT)
+        httpd.shutdown()
         return 1
 
     api = WindowApi()
-    api._window = webview.create_window("kuencut", url, js_api=api, width=1100, height=760, min_size=(720, 520))
-    webview.start(api._listen_drops)
+    shown = threading.Event()
+    try:
+        api._window = webview.create_window("kuencut", url, js_api=api, width=1100, height=760, min_size=(720, 520))
+        api._window.events.shown += shown.set
+        webview.start(api._listen_drops)
+    except Exception as exc:
+        if shown.is_set():
+            # 視窗已經打開過才出的錯：不在這張票範圍，照舊只記日誌
+            logging.exception("window failed after shown")
+        else:
+            startup_error.report(exc, startup_error.STAGE_WINDOW)
+        httpd.shutdown()
+        return 1
     httpd.shutdown()
     return 0
