@@ -1,0 +1,25 @@
+/* 找免費素材（LK-09）：素材頁每一列底下的候選 */
+.stock-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+.row-item > .stock-box { margin: 6px 0 0 2.6em; }
+.stock-query { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stock-query input { flex: 1 1 220px; max-width: 360px; min-height: 32px; }
+.stock-grid { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 12px;
+  padding: 0; margin: 10px 0 4px; max-width: 760px; }
+.stock-card { display: flex; flex-direction: column; gap: 6px; }
+.stock-thumb { position: relative; display: block; padding: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
+  background: var(--field); aspect-ratio: 9 / 16; cursor: pointer; }
+.stock-thumb:hover { border-color: var(--accent); }
+.stock-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.stock-kind { position: absolute; left: 6px; bottom: 6px; font-size: 12px; font-weight: 600; padding: 1px 6px; border-radius: 5px;
+  background: rgba(0, 0, 0, .72); color: #fff; }
+.stock-meta { margin: 0; }
+.stock-steps { padding-left: 20px; }
+.stock-steps li { margin: 4px 0; }
+.stock-preview-media { display: flex; justify-content: center; background: #000; border-radius: 8px; min-height: 200px; }
+.stock-preview-media video, .stock-preview-media img { max-width: 100%; max-height: 62vh; display: block; }
+/* 金鑰欄：跟站上其他文字欄同一個長相（只是打的字會遮起來） */
+#dlg-stock-keys input[type="password"] {
+  font: inherit; flex: 1; min-width: 0; width: 100%; padding: 8px 10px; min-height: 40px;
+  border: 1px solid #45464d; border-radius: 8px; background: var(--field); color: var(--text);
+}
+#dlg-stock-keys .field-row { margin-bottom: 10px; }

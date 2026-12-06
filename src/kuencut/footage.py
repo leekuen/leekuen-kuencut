@@ -197,6 +197,47 @@ def import_files(folder: Path, paths: list[str], progress: Progress | None = Non
     return {"added": len(added), "skipped": skipped}
 
 
+STOCK_DIR = "stock"  # LK-09：上網找來的免費素材，原始檔下載到專案資料夾的這裡
+
+
+def add_stock(folder: Path, path: Path, row: int, source: dict, today: date | None = None) -> dict:
+    """LK-09：把下載好的免費素材放進專案、放到那一列（跟匯入一樣做工作檔，類型固定是 B-roll／照片）。
+
+    source：{"provider", "provider_label", "author", "author_url", "page_url", "download_url"}，記住來源與作者。
+    """
+    folder = Path(folder)
+    sheet = read_sheet(folder)
+    if sheet is None or not any(r.row == row for r in sheet.rows):
+        raise FootageError(f"腳本表沒有第 {row} 列")
+    info = media.probe(path)
+    kind = "photo" if info.kind == "photo" else "broll"  # 素材站的影片常有配樂，也不能被當成口播
+    with project_lock(folder):
+        data = load(folder)
+        item_id = _next_id(data)
+        data["items"].append({"id": item_id, "original": str(path), "name": path.name, "pending": True})
+        save(folder, data)
+    working = f"{MEDIA_DIR}/{item_id}_{media.safe_stem(path.name)}{'.jpg' if kind == 'photo' else '.mp4'}"
+    try:
+        if kind == "photo":
+            media.make_working_photo(path, folder / working)
+        else:
+            media.make_working_video(path, folder / working)
+    except media.MediaError:
+        _drop(folder, item_id)
+        raise
+    item = {
+        "id": item_id, "original": str(path), "name": path.name, **_sig(path), "kind": kind,
+        "probe": info.to_json(), "working": working, "row": row, "transcript": None,
+        "imported": (today or date.today()).isoformat(), "stock": dict(source),
+    }
+    with project_lock(folder):
+        data = load(folder)
+        data["items"] = [item if it["id"] == item_id else it for it in data["items"]]
+        save(folder, data)
+    _advance_stage(folder)
+    return item
+
+
 def _drop(folder: Path, item_id: str) -> None:
     with project_lock(folder):
         data = load(folder)
@@ -311,7 +352,10 @@ def set_kind(folder: Path, item_id: str, kind: str) -> bool:
 
 
 def remove(folder: Path, item_id: str) -> None:
-    """從專案拿掉（原始檔不動；刪掉 kuencut 自己做的工作檔與逐字稿）。"""
+    """從專案拿掉（原始檔不動；刪掉 kuencut 自己做的工作檔與逐字稿）。
+
+    LK-09：免費素材的原始檔是 kuencut 自己下載進專案 stock/ 的，一起刪掉。
+    """
     with project_lock(folder):
         data = load(folder)
         it = _find(data, item_id)
@@ -320,6 +364,10 @@ def remove(folder: Path, item_id: str) -> None:
     for rel in (it.get("working"), it.get("transcript")):
         if rel:
             (Path(folder) / rel).unlink(missing_ok=True)
+    if it.get("stock"):
+        orig = Path(it["original"]).resolve()
+        if (Path(folder) / STOCK_DIR).resolve() in orig.parents:
+            orig.unlink(missing_ok=True)
 
 
 def relink(folder: Path, item_id: str, new_path: str) -> None:
@@ -339,6 +387,12 @@ def relink(folder: Path, item_id: str, new_path: str) -> None:
 
 
 # ── 給畫面的狀態 ──
+
+
+def _stock_json(src: dict | None) -> dict | None:
+    if not src:
+        return None
+    return {k: src.get(k, "") for k in ("provider_label", "author", "author_url", "page_url", "candidate")}
 
 
 def state(folder: Path) -> dict:
@@ -370,6 +424,7 @@ def state(folder: Path) -> dict:
             "kind_label": KIND_LABELS[it["kind"]], "row": it["row"], "status": status,
             "duration": round(it["probe"]["duration"], 2), "vfr": it["probe"]["vfr"],
             "transcribed": bool(it.get("transcript")), "working": it["working"],
+            "stock": _stock_json(it.get("stock")),
         })
     rows = []
     if sheet:

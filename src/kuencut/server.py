@@ -20,7 +20,19 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from kuencut import claude_cli, cutting, footage, jobs, media, progress, projects, script_room, verify_export_api, versions_api
+from kuencut import (
+    claude_cli,
+    cutting,
+    footage,
+    jobs,
+    media,
+    progress,
+    projects,
+    script_room,
+    stock_api,
+    verify_export_api,
+    versions_api,
+)
 from kuencut.jsonfile import FormatError
 
 UI_DIR = Path(__file__).parent / "ui"
@@ -154,7 +166,8 @@ def make_handler(app: App):
                             return self._error(HTTPStatus.NOT_FOUND, "找不到這件工作")
                         return self._json(HTTPStatus.OK, {"job": job.to_json()})
                     handled = (versions_api.handle_get(app, path, url.query)  # LK-06
-                               or verify_export_api.handle_get(app, path, url.query))  # LK-05／LK-07
+                               or verify_export_api.handle_get(app, path, url.query)  # LK-05／LK-07
+                               or stock_api.handle_get(app, path, url.query))  # LK-09
                     if handled:
                         return self._json(*handled)
                 except FRIENDLY as exc:
@@ -257,7 +270,8 @@ def make_handler(app: App):
                     reply = claude_cli.ask(message, cwd=app.home or projects.app_home(), runner=app.claude_runner)
                     return self._json(HTTPStatus.OK, {"reply": reply})
                 handled = (versions_api.handle_post(app, path, body)  # LK-06
-                           or verify_export_api.handle_post(app, path, body))  # LK-05／LK-07
+                           or verify_export_api.handle_post(app, path, body)  # LK-05／LK-07
+                           or stock_api.handle_post(app, path, body))  # LK-09
                 if handled:
                     return self._json(*handled)
             except FRIENDLY as exc:
