@@ -7,6 +7,7 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
+from kuencut import cards
 from kuencut import transcribe as footage_transcribe
 from kuencut.formats import edit_list as edit_list_fmt
 from kuencut.formats import script_sheet as script_sheet_fmt
@@ -30,15 +31,33 @@ def _check_name(edit_list_name: str) -> str:
     return p.as_posix()
 
 
+def _minus_motion(a: float, b: float, motion: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """把畫面停住的區間扣掉圖卡在動的時間（LK-10：有圖卡在動就不算停住），留下還是超過 2 秒的。"""
+    pieces = [(a, b)]
+    for m0, m1 in motion:
+        nxt = []
+        for p0, p1 in pieces:
+            if m1 <= p0 or m0 >= p1:
+                nxt.append((p0, p1))
+                continue
+            if m0 > p0:
+                nxt.append((p0, m0))
+            if m1 < p1:
+                nxt.append((m1, p1))
+        pieces = nxt
+    return [(p0, p1) for p0, p1 in pieces if p1 - p0 >= rules.STATIC_SECONDS]
+
+
 def _static_from_clips(project: Path, el: EditList) -> tuple[list, list[str]]:
-    """沒有成品影片時：看每一段觀眾看得到的素材範圍有沒有靜止超過 2 秒。"""
+    """沒有成品影片時：看每一段觀眾看得到的素材範圍有沒有靜止超過 2 秒（圖卡在動的時間不算停住）。"""
     issues, notes = [], []
+    motion = cards.motion_spans(el, cards.placed_for(project, el))
     for a, b, clip in rules.visible_segments(el):
         if clip is None or el.frames_to_seconds(b - a) < rules.STATIC_SECONDS:
             continue
         start_s, end_s = el.frames_to_seconds(a), el.frames_to_seconds(b)
         if clip.track == "photo":
-            issues.append(rules.static_issue(el, start_s, end_s, "：這段是照片"))
+            issues += [rules.static_issue(el, s, e, "：這段是照片") for s, e in _minus_motion(start_s, end_s, motion)]
             continue
         src = project / clip.source
         if not src.exists():
@@ -50,7 +69,8 @@ def _static_from_clips(project: Path, el: EditList) -> tuple[list, list[str]]:
         except media.MediaError as exc:
             notes.append(str(exc))
             continue
-        issues += [rules.static_issue(el, start_s + s, start_s + e) for s, e in spans]
+        issues += [rules.static_issue(el, s2, e2) for s, e in spans
+                   for s2, e2 in _minus_motion(start_s + s, start_s + e, motion)]
     return issues, notes
 
 
@@ -132,8 +152,10 @@ def run_verification(
         say("檢查畫面有沒有停住")
         if media_path is not None:
             try:
-                issues += [rules.static_issue(el, s, e) for s, e in
-                           media.freeze_spans(media_path, min_seconds=rules.STATIC_SECONDS)]
+                motion = cards.motion_spans(el, cards.placed_for(project, el))
+                issues += [rules.static_issue(el, s2, e2) for s, e in
+                           media.freeze_spans(media_path, min_seconds=rules.STATIC_SECONDS)
+                           for s2, e2 in _minus_motion(s, e, motion)]
             except media.MediaError as exc:
                 notes.append(str(exc))
         else:

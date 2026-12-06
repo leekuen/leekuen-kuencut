@@ -367,3 +367,12 @@ h3 { font-size: 14px; margin: 20px 0 8px; color: var(--muted); }
 /* 專案頁：腳本分頁要填滿視窗高度，其他分頁照內容往下長 */
 .script-page #panel-script { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .work-panel { margin-top: 0; }
+
+/* 動畫圖卡（LK-10） */
+#cut-cards-box { margin-top: 20px; }
+.card-item .card-line { color: var(--muted); overflow-wrap: anywhere; }
+.card-item .card-fields { margin: 6px 0 0 2.6em; display: grid; gap: 6px; }
+.card-item .card-fields label { display: grid; gap: 2px; }
+.card-item .card-fields select, .card-item .card-fields input[type="text"] { width: 100%; }
+.card-item .card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.card-item.row-off .card-fields { display: none; }

@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from kuencut import claude_cli, cutting, jsonfile, render
+from kuencut import cards, claude_cli, cutting, jsonfile, render
 from kuencut.formats import edit_list as edit_list_fmt
 from kuencut.jsonfile import FormatError
 from kuencut.verify import engine, report
@@ -105,10 +105,23 @@ def save_meta(folder: Path, meta: Meta) -> None:
     })
 
 
+def base_hash(folder: Path) -> str:
+    """剪輯頁那一版的指紋：剪輯清單，加上圖卡（LK-10；有圖卡才算，沒有圖卡的片指紋跟以前一樣）。"""
+    h = report.file_hash(Path(folder) / edit_list_fmt.FILENAME)
+    try:
+        cs = cards.load(folder)
+    except FormatError:
+        cs = None
+    if cs is not None and cs.cards:
+        raw = json.dumps(cards.to_dict(cs)["cards"], ensure_ascii=False, sort_keys=True)
+        h += "+" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
+    return h
+
+
 def is_stale(folder: Path, meta: Meta) -> bool:
-    """剪輯頁在產生版本之後又剪過（或剪輯清單不見了）。"""
+    """剪輯頁在產生版本之後又剪過、改過圖卡（或剪輯清單不見了）。"""
     base = Path(folder) / edit_list_fmt.FILENAME
-    return not base.exists() or report.file_hash(base) != meta.base_hash
+    return not base.exists() or base_hash(folder) != meta.base_hash
 
 
 def get_version(folder: Path, vid: str) -> Version:
@@ -205,7 +218,7 @@ def generate(folder: Path, progress: Progress | None = None, home: Path | None =
         raise VersionError(f"剪輯清單讀不了：{exc}") from None
     if not base_el.clips:
         raise VersionError("剪輯清單是空的，沒有東西可以做版本")
-    base_hash = report.file_hash(base)
+    first_hash = base_hash(folder)
 
     say("讀逐字稿與聲音", 0.02)
     try:
@@ -283,7 +296,7 @@ def generate(folder: Path, progress: Progress | None = None, home: Path | None =
     for v in versions:
         v.edit_list = edit_list_name(v.id)
     # 先存一次：預覽或驗證中途失敗，剪輯清單與說明也看得到
-    meta = Meta(created=datetime.now().isoformat(timespec="seconds"), base_hash=base_hash,
+    meta = Meta(created=datetime.now().isoformat(timespec="seconds"), base_hash=first_hash,
                 claude_error=claude_error, versions=versions)
     save_meta(folder, meta)
 

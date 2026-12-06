@@ -413,9 +413,10 @@ def broll_clips(sheet: ScriptSheet, items: list[dict], narr: list[dict], folder:
 # ── 整個流程 ──
 
 
-def build(folder: Path, progress=None, home: Path | None = None, render_preview: bool = True) -> dict:
-    """產生剪輯清單（edit_list.json）、預覽影片、拿不準的清單。回傳摘要。"""
-    from kuencut import render
+def build(folder: Path, progress=None, home: Path | None = None, render_preview: bool = True,
+          card_asker=None) -> dict:
+    """產生剪輯清單（edit_list.json）、動畫圖卡（cards.json）、預覽影片、拿不準的清單。回傳摘要。"""
+    from kuencut import cards, render
 
     folder = Path(folder)
     progress = progress or (lambda msg, frac: None)
@@ -426,6 +427,10 @@ def build(folder: Path, progress=None, home: Path | None = None, render_preview:
     el, pl, clips, subs = assemble(inp)
     paths = inp.paths
     edit_list.save(el, folder / edit_list.FILENAME)
+    # LK-10：照呈現建議排圖卡。已經排過、那幾列也沒改，就保留使用者改過的
+    if any(cards.wants_card(r.presentation) for r in sheet.rows):
+        progress("排動畫圖卡", 0.15)
+    cards.ensure(folder, sheet, card_asker)
     total = clips[-1]["timeline_in"] + clips[-1]["source_out"] - clips[-1]["source_in"]
     cue_list = [{"clip": i, **s} for i, ss in subs.items() for s in ss]
     result = {

@@ -16,11 +16,12 @@
   let pollTimer = null;
 
   function emptyChanges() {
-    return { takes: {}, skip_rows: [], unskip_rows: [], pauses: {}, subs: {} };
+    return { takes: {}, skip_rows: [], unskip_rows: [], pauses: {}, subs: {}, cards: {} };
   }
   function dirtyCount() {
     return Object.keys(changes.takes).length + changes.skip_rows.length + changes.unskip_rows.length
-      + Object.keys(changes.pauses).length + Object.values(changes.subs).reduce((n, m) => n + Object.keys(m).length, 0);
+      + Object.keys(changes.pauses).length + Object.values(changes.subs).reduce((n, m) => n + Object.keys(m).length, 0)
+      + Object.keys(changes.cards).length;
   }
   const q = (path) => "path=" + encodeURIComponent(project.path);
   const mediaUrl = (file, bust) => "/media?" + q() + "&file=" + encodeURIComponent(file)
@@ -415,7 +416,9 @@
     showError("cut-error", "");
     try {
       if (dirtyCount()) {
-        await api("/api/cut/choices", { path: project.path, changes });
+        const cards = Object.entries(changes.cards).map(([id, e]) => ({ id, ...e }));
+        await api("/api/cut/choices", { path: project.path, changes: { ...changes, cards } });
+        changes.cards = {};  // 圖卡已經存好了（剪輯失敗也不用再送一次）
       }
       const { job } = await api("/api/cut/build", { path: project.path });
       watchJob("cut", job, afterCut);
@@ -427,7 +430,7 @@
   $("btn-cut-apply").addEventListener("click", startCut);
   $("btn-cut-discard").addEventListener("click", () => {
     const n = dirtyCount();
-    if (n > 1 && !confirm("放棄這 " + n + " 處修改？改過的字幕和選擇會回到上次預覽的樣子。")) return;
+    if (n > 1 && !confirm("放棄這 " + n + " 處修改？改過的字幕、圖卡和選擇會回到上次預覽的樣子。")) return;
     changes = emptyChanges();
     renderCut();
   });
@@ -446,6 +449,7 @@
     $("btn-cut").textContent = r ? "重新產生預覽" : "開始剪輯";
     updateDirty();
     if (!r) return;
+    renderCards();
     // 預覽換了才重新載入影片（改選項時重畫畫面，不能把正在播的影片洗掉）
     const key = r.preview ? r.duration + "-" + r.clips + "-" + r.subtitles + "-" + (cut.loadedAt || "") : "";
     const video = $("cut-video");
@@ -514,6 +518,115 @@
         }
         return li;
       }));
+  }
+
+  // ── 動畫圖卡（LK-10）：改字、換樣式、移到別句、拿掉；跟其他修改一起按「套用並重新產生預覽」 ──
+  function cardValue(c) {
+    const e = changes.cards[c.id] || {};
+    return { style: e.style || c.style, lines: e.lines || c.lines, row: e.row || c.row, remove: Boolean(e.remove) };
+  }
+
+  function setCard(c, patch) {
+    const cur = { ...(changes.cards[c.id] || {}), ...patch };
+    if (cur.style === c.style) delete cur.style;
+    if (cur.row === c.row) delete cur.row;
+    if (!cur.style && cur.lines && JSON.stringify(cur.lines) === JSON.stringify(c.lines)) delete cur.lines;
+    if (!cur.remove) delete cur.remove;
+    if (Object.keys(cur).length) changes.cards[c.id] = cur; else delete changes.cards[c.id];
+  }
+
+  // 換樣式時把字搬過去：大標題 1 行、數字強調 2 行（小字可空白）、清單 2～4 點
+  function linesFor(style, lines) {
+    const filled = lines.filter((x) => x.trim());
+    if (style === "title") return [filled[0] || ""];
+    if (style === "number") return [lines[0] || "", lines[1] || ""];
+    const out = filled.slice(0, 4);
+    while (out.length < 2) out.push("");
+    return out;
+  }
+
+  function renderCards() {
+    const info = cut.cards || { cards: [] };
+    const list = info.cards || [];
+    $("cut-cards-box").hidden = list.length === 0 && !info.note;
+    $("cut-cards-note").hidden = !info.note;
+    $("cut-cards-note").textContent = info.note ? "⚠ " + info.note : "";
+    const rows = cut.result.rows;
+    const taken = new Map();
+    for (const c of list) { const v = cardValue(c); if (!v.remove) taken.set(v.row, c.id); }
+    $("cut-cards").replaceChildren(...list.map((c) => cardItem(c, info, rows, taken)));
+  }
+
+  function cardItem(c, info, rows, taken) {
+    const v = cardValue(c);
+    const moved = v.row !== c.row;
+    const rowLine = (rows.find((x) => x.row === v.row) || {}).line || (moved ? "" : c.line);
+    const where = moved ? el("span", { class: "muted small" }, "套用後移到這句")
+      : c.start === null ? el("span", { class: "muted small" }, "這句沒剪進去，圖卡不會出現")
+        : el("button", { type: "button", class: "btn btn-text btn-small", onclick: () => seek(c.start), title: "跳到預覽的這裡" }, "▶ " + mmss(c.start));
+    const toggle = el("button", { type: "button", class: "btn btn-text btn-small" }, v.remove ? "復原" : "拿掉");
+    toggle.addEventListener("click", () => { setCard(c, { remove: !v.remove }); renderCut(); });
+    const li = el("li", { class: "row-item card-item" + (v.remove ? " row-off" : "") },
+      el("div", { class: "row-head" },
+        el("span", { class: "row-no" }, String(v.row)),
+        where,
+        v.remove ? el("span", { class: "small" }, "套用後拿掉") : null,
+        el("span", { class: "card-actions" }, toggle),
+      ),
+      rowLine ? el("p", { class: "small card-line" }, "「" + rowLine + "」") : null,
+    );
+    if (v.remove) return li;
+
+    const id = "card-" + c.id;
+    const style = el("select", { id: id + "-style" },
+      ...Object.entries(info.styles).map(([k, name]) => el("option", { value: k }, name)));
+    style.value = v.style;
+    style.addEventListener("change", () => {
+      setCard(c, { style: style.value, lines: linesFor(style.value, v.lines) });
+      renderCut();
+    });
+
+    const fields = el("div", { class: "card-fields" },
+      el("label", { for: id + "-style", class: "small" }, "樣式", style));
+    const lines = [...v.lines];
+    const chars = info.limits[v.style].chars;
+    lines.forEach((text, k) => {
+      const name = v.style === "title" ? "字" : v.style === "number" ? (k === 0 ? "大數字" : "小字（可以空白）") : "第 " + (k + 1) + " 點";
+      const max = v.style === "number" && k === 0 ? info.big_chars : chars;
+      const input = el("input", { type: "text", id: id + "-l" + k, maxlength: String(max) });
+      input.value = text;
+      input.addEventListener("input", () => {
+        lines[k] = input.value;
+        setCard(c, { lines: [...lines] });
+        updateDirty();
+      });
+      fields.append(el("label", { for: id + "-l" + k, class: "small" }, name, input));
+    });
+    if (v.style === "list") {
+      const lim = info.limits.list;
+      const btns = el("div", { class: "card-actions" });
+      if (lines.length < lim.max) {
+        btns.append(el("button", { type: "button", class: "btn btn-text btn-small", onclick: () => { setCard(c, { lines: [...lines, ""] }); renderCut(); } }, "＋ 加一點"));
+      }
+      if (lines.length > lim.min) {
+        btns.append(el("button", { type: "button", class: "btn btn-text btn-small", onclick: () => { setCard(c, { lines: lines.slice(0, -1) }); renderCut(); } }, "－ 拿掉最後一點"));
+      }
+      fields.append(btns);
+    }
+
+    const rowSel = el("select", { id: id + "-row" }, ...rows.map((x) => {
+      const other = taken.has(x.row) && taken.get(x.row) !== c.id;
+      const text = x.line.length > 14 ? x.line.slice(0, 14) + "…" : x.line;
+      const o = el("option", { value: String(x.row) }, "第 " + x.row + " 列：" + text + (other ? "（已有圖卡）" : ""));
+      if (other) o.disabled = true;
+      return o;
+    }));
+    if (!rows.some((x) => x.row === v.row)) rowSel.prepend(el("option", { value: String(v.row) }, "第 " + v.row + " 列（沒剪進去）"));
+    rowSel.value = String(v.row);
+    rowSel.addEventListener("change", () => { setCard(c, { row: Number(rowSel.value) }); renderCut(); });
+    fields.append(el("label", { for: id + "-row", class: "small" }, "放在哪一句", rowSel));
+    li.append(fields);
+    return li;
   }
 
   function clip(reviewId, k) {
