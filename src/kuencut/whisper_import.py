@@ -40,6 +40,19 @@ def pip_name(module: str | None) -> str:
     return PIP_NAMES.get(top, top.replace("_", "-"))
 
 
+def pip_spec(name: str) -> str:
+    """重裝用的寫法：帶上目前裝的版本（例 huggingface-hub==1.22.0），只修不升級。
+
+    為什麼：不帶版本的 --force-reinstall 會順便升到最新版（2026-12-07 實際把 1.22.0 升成 2.6.0）。
+    """
+    try:
+        from importlib.metadata import version
+
+        return f"{name}=={version(name)}"
+    except Exception:  # noqa: BLE001 — 查不到版本（真的沒裝）就不帶
+        return name
+
+
 def _one_line(exc: BaseException) -> str:
     text = str(exc).strip().splitlines()
     return f"{type(exc).__name__}: {text[0] if text else ''}".strip().rstrip(":")
@@ -65,7 +78,7 @@ def explain(exc: BaseException) -> str:
         return (f"轉逐字稿的工具少了一個元件：{cause.name}。請在 PowerShell 執行："
                 f"python -m pip install --user {pip_name}，裝好後把 kuencut 關掉重開。")
     return (f"轉逐字稿的工具裝了但打不開：{pip_name} 載入失敗（{_one_line(cause)}）。"
-            f"請在 PowerShell 執行：python -m pip install --user --force-reinstall {pip_name}，"
+            f"請在 PowerShell 執行：python -m pip install --user --force-reinstall --no-deps {pip_spec(pip_name)}，"
             f"裝好後把 kuencut 關掉重開。（kuencut 用的 Python：{sys.executable}）")
 
 
@@ -78,7 +91,7 @@ def explain_load_failure(exc: BaseException) -> str | None:
         return None
     name = pip_name(getattr(exc, "name", None))
     message = (f"轉逐字稿的工具裡，元件 {name} 少了檔案或裝壞了（{_one_line(exc)}）。"
-               f"請在 PowerShell 執行：python -m pip install --user --force-reinstall --no-deps {name}，"
+               f"請在 PowerShell 執行：python -m pip install --user --force-reinstall --no-deps {pip_spec(name)}，"
                f"裝好後把 kuencut 關掉重開。（kuencut 用的 Python：{sys.executable}）")
     logging.error("轉逐字稿的模型載入失敗（python=%s）：%s", sys.executable, message, exc_info=exc)
     return message
@@ -114,7 +127,7 @@ def broken_package() -> str | None:
     return None
 
 
-if __name__ == "__main__":  # kuencut.bat：python -m kuencut.whisper_import → 印出壞掉的元件（沒壞就不印）
+if __name__ == "__main__":  # kuencut.bat：python -m kuencut.whisper_import → 印出要重裝的元件與版本（沒壞就不印）
     name = broken_package()
     if name:
-        print(name)
+        print(pip_spec(name))

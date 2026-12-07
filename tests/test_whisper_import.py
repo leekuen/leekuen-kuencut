@@ -34,7 +34,7 @@ def test_installed_but_dll_broken_names_the_package(monkeypatch):
     msg = whisper_import.explain(ImportError("numpy 壞了"))
     assert "裝了但打不開" in msg
     assert "numpy" in msg and "DLL load failed" in msg
-    assert "--force-reinstall numpy" in msg
+    assert "--force-reinstall --no-deps numpy==" in msg  # 帶版本：只修不升級
     assert "少了轉逐字稿的工具" not in msg
     assert sys.executable in msg
 
@@ -83,7 +83,7 @@ def test_model_load_missing_submodule_names_package(monkeypatch):
         transcribe._load_model()
     msg = str(info.value)
     assert "huggingface-hub 少了檔案或裝壞了" in msg
-    assert "--force-reinstall --no-deps huggingface-hub" in msg
+    assert "--force-reinstall --no-deps huggingface-hub==" in msg
 
 
 def test_explain_load_failure_ignores_other_errors():
@@ -99,3 +99,10 @@ def test_broken_package_reports_missing_file_in_download_path(monkeypatch):
 
     monkeypatch.setattr(fw_utils, "download_model", boom)
     assert whisper_import.broken_package() == "huggingface-hub"
+
+
+def test_pip_spec_pins_installed_version():
+    from importlib.metadata import version
+
+    assert whisper_import.pip_spec("numpy") == f"numpy=={version('numpy')}"
+    assert whisper_import.pip_spec("no-such-package-xyz") == "no-such-package-xyz"
