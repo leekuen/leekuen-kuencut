@@ -22,20 +22,27 @@ if errorlevel 1 (
   )
 )
 
-rem 元件「在」不代表「打得開」（例：numpy 的 DLL 壞掉）：實際載入一次轉逐字稿的工具，壞的就重裝（LK-12）
+rem 元件「在」不代表「打得開」（例：numpy 的 DLL 壞掉、相依元件缺了）：實際載入一次轉逐字稿的工具（LK-12）
+rem 壞了先讓 pip 照 faster-whisper 的需求補齊缺的元件（已經裝好的不升級），還是壞的再照原版本重裝那一個；最多試 5 輪
+set "TRIES=0"
+:check_whisper
 set "BROKEN="
 for /f "delims=" %%p in ('python -m kuencut.whisper_import 2^>nul') do set "BROKEN=%%p"
-if defined BROKEN (
-  echo 元件 %BROKEN% 打不開，正在重新安裝……
+if not defined BROKEN goto whisper_ok
+set /a TRIES+=1
+if %TRIES% GTR 5 goto whisper_fail
+echo 元件 %BROKEN% 打不開，正在修復（第 %TRIES% 輪）……
+if %TRIES%==1 (
+  python -m pip install --user "faster-whisper>=1.0" opencc
+) else (
   python -m pip install --user --force-reinstall --no-deps "%BROKEN%"
-  set "BROKEN="
-  for /f "delims=" %%p in ('python -m kuencut.whisper_import 2^>nul') do set "BROKEN=%%p"
 )
-if defined BROKEN (
-  echo 重新安裝後，元件 %BROKEN% 還是打不開。請把這個視窗截圖傳給協助你的人。
-  pause
-  exit /b 1
-)
+goto check_whisper
+:whisper_fail
+echo 修了 5 輪，元件 %BROKEN% 還是打不開。請把這個視窗截圖傳給協助你的人。
+pause
+exit /b 1
+:whisper_ok
 
 rem 字幕逐字對時用的第二個模型；裝不起來也能用，只是字幕時間比較不準
 python -c "import importlib.util,sys; sys.exit(importlib.util.find_spec('sherpa_onnx') is None)" >nul 2>nul
