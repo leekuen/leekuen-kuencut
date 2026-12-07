@@ -4,6 +4,7 @@
 // 「上網找」、候選與預覽。共用 app.js 的 api、el、$、showError。
 (() => {
   const KIND = { video: "影片", photo: "照片" };
+  const PROVIDERS = ["pixabay", "coverr"]; // 跟 stock.py 的 PROVIDERS 同一份
   let project = null;
   let footage = null; // 最近一次畫的素材頁資料
   let stock = null; // /api/stock 的結果
@@ -118,6 +119,13 @@
   }
 
   // ── 畫面 ──
+  // Coverr 免費金鑰的規定：顯示它的影片要標「Video by 作者 on Coverr」，作者與 Coverr 都要能點
+  function coverrCredit(c) {
+    const link = (href, text) => el("a", { href, target: "_blank", rel: "noopener noreferrer" }, text);
+    const who = c.author ? (c.author_url ? link(c.author_url, c.author) : c.author) : null;
+    return who ? ["Video by ", who, " on ", link("https://coverr.co", "Coverr")] : ["Video on ", link("https://coverr.co", "Coverr")];
+  }
+
   function candCard(row, c, inUse) {
     const thumb = el("button", { type: "button", class: "stock-thumb", "aria-label": "預覽 " + KIND[c.kind] + "（" + c.provider_label + "）",
       onclick: () => openPreview(row, c) },
@@ -125,7 +133,8 @@
     el("span", { class: "stock-kind" }, c.kind === "video" ? "▶ " + mmss(c.duration) : "照片"));
     return el("li", { class: "stock-card" },
       thumb,
-      el("p", { class: "small muted stock-meta" }, c.provider_label + (c.portrait ? "" : "・橫的")),
+      el("p", { class: "small muted stock-meta" }, ...(c.provider === "coverr" ? coverrCredit(c) : [c.provider_label]),
+        c.portrait ? "" : "・橫的"),
       inUse
         ? el("button", { type: "button", class: "btn btn-secondary btn-small", disabled: "" }, "用中")
         : el("button", { type: "button", class: "btn btn-secondary btn-small stock-act", onclick: () => pick(row, c) }, "用這個"),
@@ -210,8 +219,7 @@
     $("stock-preview-media").replaceChildren(media);
     showError("stock-preview-error", "");
     $("dlg-stock-preview-title").textContent = "第 " + row + " 列・" + KIND[c.kind] + (c.kind === "video" ? " " + mmss(c.duration) : "");
-    $("stock-preview-credit").replaceChildren(
-      (c.author ? "作者：" + c.author + "　" : ""),
+    $("stock-preview-credit").replaceChildren(...(c.provider === "coverr" ? [...coverrCredit(c), "　"] : [c.author ? "作者：" + c.author + "　" : ""]),
       c.page_url ? el("a", { href: c.page_url, target: "_blank", rel: "noopener noreferrer" }, "在 " + c.provider_label + " 看原頁") : c.provider_label,
     );
     const cur = footage.items.find((i) => i.stock && i.row === row);
@@ -236,17 +244,17 @@
     afterKeys = then;
     $("form-stock-keys").reset();
     showError("stock-keys-error", "");
-    for (const p of ["pexels", "pixabay"]) {
+    for (const p of PROVIDERS) {
       const k = stock ? stock.keys[p] : { set: false };
       $("stock-key-" + p).placeholder = k.set ? "已填（結尾 " + k.hint + "），要換就貼新的" : "";
       $("btn-clear-" + p).hidden = !k.set;
     }
     $("btn-save-keys").disabled = true;
     $("dlg-stock-keys").showModal();
-    $("stock-key-pexels").focus();
+    $("stock-key-" + PROVIDERS[0]).focus();
   }
-  const typed = () => ["pexels", "pixabay"].filter((p) => $("stock-key-" + p).value.trim());
-  for (const p of ["pexels", "pixabay"]) {
+  const typed = () => PROVIDERS.filter((p) => $("stock-key-" + p).value.trim());
+  for (const p of PROVIDERS) {
     $("stock-key-" + p).addEventListener("input", () => { $("btn-save-keys").disabled = typed().length === 0; });
     $("btn-clear-" + p).addEventListener("click", () => saveKeys({ [p]: "" }, false));
   }

@@ -1,10 +1,12 @@
-"""找免費素材（LK-09）：腳本表還缺畫面的列，上 Pexels／Pixabay 找免費可商用的影片或照片。
+"""找免費素材（LK-09）：腳本表還缺畫面的列，上 Pixabay／Coverr 找免費可商用的影片或照片
+（LK-15 拿掉 Pexels、加 Coverr；Coverr 只有影片）。
 
 - 搜尋字由 Claude 依那一列的台詞、拍攝建議、呈現建議寫成英文（素材站用英文搜比較準），使用者可以改字重找。
 - 每列給 3～5 個候選、直式優先；使用者挑一個才下載（不自動挑、不自動放）。
 - 下載到專案資料夾的 stock/，之後走 footage.add_stock：跟匯入一樣做工作檔、放到那一列，剪輯與輸出不另寫規則。
 - 金鑰存在本機設定資料夾（%APPDATA%\\kuencut\\stock-keys.json），不放專案資料夾；只填一家也能用。
-- 連外只有兩家素材站：搜尋用它們的 API，下載只接受這兩家（與 Pexels 影片放的 vimeo）網域的 https 網址。
+- 連外只有兩家素材站：搜尋用它們的 API，下載只接受這兩家網域的 https 網址。
+- Coverr 免費金鑰的規定：候選要標「Video by 作者 on Coverr」；挑了要回報一次下載（用它的下載網址抓檔就算數）。
 - 候選清單存在專案資料夾的 kuencut-stock.json（kuencut 自己用的檔），重開畫面還看得到。
 
 測試把 HTTP_GET、DOWNLOAD、WRITE_QUERIES 換成假的，不打真的網站、不問 Claude。
@@ -29,16 +31,17 @@ FILE = "kuencut-stock.json"
 FORMAT_ID = "kuencut.stock"
 VERSION = 1
 KEYS_FILE = "stock-keys.json"
-PROVIDERS = ("pexels", "pixabay")
-LABELS = {"pexels": "Pexels", "pixabay": "Pixabay"}
-SIGNUP = {"pexels": "https://www.pexels.com/api/", "pixabay": "https://pixabay.com/api/docs/"}
+PROVIDERS = ("pixabay", "coverr")
+# 拿掉的素材站（Pexels）留著名字：舊專案已挑進來的素材照樣顯示「免費素材・Pexels」
+LABELS = {"pixabay": "Pixabay", "coverr": "Coverr", "pexels": "Pexels"}
+SIGNUP = {"pixabay": "https://pixabay.com/api/docs/", "coverr": "https://coverr.co/developers"}
 MAX_CANDIDATES = 5
 PER_PAGE = 8  # 每家每次多拿幾個，才挑得出直式的
 TIMEOUT = 20
 MAX_DOWNLOAD_BYTES = 400 * 1024 * 1024
-ALLOWED_HOSTS = ("pexels.com", "pixabay.com", "vimeo.com")
+ALLOWED_HOSTS = ("pixabay.com", "coverr.co")
 UA = "kuencut (personal Reels editor)"
-NO_KEYS = "還沒填素材站金鑰：先按「素材站金鑰」貼上 Pexels 或 Pixabay 的免費金鑰（填一家就能用）"
+NO_KEYS = "還沒填素材站金鑰：先按「素材站金鑰」貼上 Pixabay 或 Coverr 的免費金鑰（填一家就能用）"
 
 
 class StockError(Exception):
@@ -176,36 +179,6 @@ def _pixabay_user(user, user_id) -> str:
     return f"https://pixabay.com/users/{user}-{user_id}/" if user else ""
 
 
-def _pexels(kind: str, query: str, page: int, key: str) -> list[dict]:
-    q = urllib.parse.urlencode({"query": query, "orientation": "portrait", "per_page": PER_PAGE, "page": page})
-    out = []
-    if kind == "video":
-        data = _get_json("pexels", f"https://api.pexels.com/videos/search?{q}", {"Authorization": key})
-        for v in data.get("videos") or []:
-            files = [(f.get("width") or 0, f.get("height") or 0, f.get("link") or "") for f in v.get("video_files") or []
-                     if (f.get("file_type") or "video/mp4") == "video/mp4"]
-            best, small = _pick_file(files), _smallest(files)
-            if not best:
-                continue
-            user = v.get("user") or {}
-            out.append(_cand("pexels", "video", v.get("id"), width=v.get("width"), height=v.get("height"),
-                             thumb=v.get("image"), preview=(small or best)[2], download=best[2],
-                             duration=v.get("duration"), author=user.get("name"), author_url=user.get("url"),
-                             page_url=v.get("url")))
-        return out
-    data = _get_json("pexels", f"https://api.pexels.com/v1/search?{q}", {"Authorization": key})
-    for p in data.get("photos") or []:
-        src = p.get("src") or {}
-        dl = src.get("large2x") or src.get("original") or src.get("large")
-        if not dl:
-            continue
-        out.append(_cand("pexels", "photo", p.get("id"), width=p.get("width"), height=p.get("height"),
-                         thumb=src.get("medium") or src.get("small") or dl, preview=src.get("large") or dl, download=dl,
-                         duration=0, author=p.get("photographer"), author_url=p.get("photographer_url"),
-                         page_url=p.get("url")))
-    return out
-
-
 def _pixabay(kind: str, query: str, page: int, key: str) -> list[dict]:
     params = {"key": key, "q": query[:100], "per_page": PER_PAGE, "page": page, "safesearch": "true"}
     out = []
@@ -237,7 +210,56 @@ def _pixabay(kind: str, query: str, page: int, key: str) -> list[dict]:
     return out
 
 
-_SEARCH = {"pexels": _pexels, "pixabay": _pixabay}
+COVERR_API = "https://api.coverr.co/videos"
+COVERR_HOME = "https://coverr.co"
+
+
+def _coverr_author(v: dict) -> tuple[str, str]:
+    """作者欄位 Coverr 文件沒寫死，常見幾種寫法都認；找不到就空白（畫面照樣標「on Coverr」）。"""
+    for k in ("author", "creator", "user", "uploader"):
+        a = v.get(k)
+        if isinstance(a, str) and a.strip():
+            return a.strip(), ""
+        if isinstance(a, dict):
+            name = a.get("name") or a.get("display_name") or a.get("username") or ""
+            url = a.get("url") or a.get("profile_url") or a.get("link") or ""
+            if not url and a.get("username"):
+                url = f"{COVERR_HOME}/@{a['username']}"
+            if name:
+                return str(name), str(url) if str(url).startswith("https://") else ""
+    return "", ""
+
+
+def _coverr(kind: str, query: str, page: int, key: str) -> list[dict]:
+    """Coverr 只有影片；照片列不找它。頁數從 0 算。免費金鑰的付費片會有浮水印，所以只找免費的。"""
+    if kind != "video":
+        return []
+    q = urllib.parse.urlencode({"query": query[:100], "page": max(page - 1, 0), "page_size": PER_PAGE,
+                                "urls": "true", "filter": "is_premium:false"})
+    data = _get_json("coverr", f"{COVERR_API}?{q}", {"x-api-key": key})
+    out = []
+    for v in data.get("hits") or []:
+        if v.get("is_premium") or v.get("premium"):
+            continue
+        urls = v.get("urls") or {}
+        dl = urls.get("mp4_download")  # 用它的下載網址抓檔，Coverr 就算一次下載（免費金鑰要回報下載）
+        if not dl:
+            continue
+        w, h = v.get("max_width") or 0, v.get("max_height") or 0
+        if not (w and h):
+            w, h = (1080, 1920) if v.get("is_vertical") else (1920, 1080)
+        author, author_url = _coverr_author(v)
+        slug = v.get("slug") or ""
+        page_url = v.get("url") or v.get("page_url") or (f"{COVERR_HOME}/videos/{slug}" if slug else COVERR_HOME)
+        out.append(_cand("coverr", "video", v.get("id"), width=w, height=h,
+                         thumb=v.get("thumbnail") or v.get("poster") or "",
+                         preview=urls.get("mp4_preview") or urls.get("mp4") or dl, download=dl,
+                         duration=v.get("duration"), author=author, author_url=author_url,
+                         page_url=page_url if str(page_url).startswith("https://") else COVERR_HOME))
+    return out
+
+
+_SEARCH = {"pixabay": _pixabay, "coverr": _coverr}
 
 
 def search(query: str, shot_type: str, page: int, keys: dict) -> tuple[list[dict], list[str]]:
@@ -304,7 +326,7 @@ _QUERY_SCHEMA = {
     "required": ["queries"],
 }
 _QUERY_SYSTEM = (
-    "你幫一位 Reels 創作者到免費素材站（Pexels、Pixabay）找畫面。每一列給你段落、台詞、拍攝建議、呈現建議，"
+    "你幫一位 Reels 創作者到免費素材站（Pixabay、Coverr）找畫面。每一列給你段落、台詞、拍攝建議、呈現建議，"
     "請為每一列寫一組英文搜尋字：2 到 5 個英文單字，描述畫面裡看得到的東西（主體＋動作或場景），"
     "不要抽象詞、不要品牌、不要人名、不要標點。例：vinyl record close up、coffee pour slow motion。"
 )
@@ -355,8 +377,15 @@ def missing_rows(folder: Path) -> list[int]:
     return [r["row"] for r in footage.state(folder)["rows"] if r["shot_type"] in ("broll", "photo") and not r["assigned"]]
 
 
+def _current(entry: dict) -> dict:
+    """拿掉的素材站（Pexels）以前找到的候選不再給（已經不能下載）；其餘照舊。"""
+    cands = entry.get("candidates") or []
+    keep = [c for c in cands if c.get("provider") in PROVIDERS]
+    return entry if len(keep) == len(cands) else {**entry, "candidates": keep}
+
+
 def state(folder: Path, home: Path | None = None) -> dict:
-    return {"keys": keys_status(home), "rows": load(folder)["rows"]}
+    return {"keys": keys_status(home), "rows": {r: _current(e) for r, e in load(folder)["rows"].items()}}
 
 
 Progress = Callable[[str, float], None]
@@ -444,7 +473,7 @@ def pick(folder: Path, row: int, cand_id: str, progress: Progress | None = None)
     """下載使用者挑的候選、放進專案那一列。那一列原本挑的免費素材會被換掉（自己拍的不動）。"""
     folder = Path(folder)
     progress = progress or (lambda m, f: None)
-    entry = load(folder)["rows"].get(str(row)) or {}
+    entry = _current(load(folder)["rows"].get(str(row)) or {})
     cand = next((c for c in entry.get("candidates", []) if c.get("id") == cand_id), None)
     if cand is None:
         raise StockError("找不到這個候選，請重新找一次")
