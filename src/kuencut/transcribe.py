@@ -80,6 +80,9 @@ def _load_model(device: str | None = None):
                 _model.kuencut_device = dev
                 return _model
             except Exception as exc:  # noqa: BLE001  沒有顯卡驅動等
+                friendly = whisper_import.explain_load_failure(exc)
+                if friendly:  # 元件少了檔案：換處理器也一樣，直接講要重裝哪個（LK-12）
+                    raise media.MediaError(friendly) from None
                 last = exc
         raise media.MediaError(f"轉逐字稿的模型載入失敗：{last}")
 

@@ -73,6 +73,9 @@ def _load_model():
                 _model = WhisperModel(name, device=device, compute_type=compute)
                 return _model
             except Exception as exc:  # noqa: BLE001 — 顯示卡不能用就換處理器
+                friendly = whisper_import.explain_load_failure(exc)
+                if friendly:  # 元件少了檔案：換處理器也一樣（LK-12）
+                    raise TranscribeError(friendly) from None
                 last = exc
         raise TranscribeError(f"轉逐字稿的模型打不開（{last}）")
 

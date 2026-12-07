@@ -67,3 +67,35 @@ def test_transcribe_load_model_raises_friendly_media_error(monkeypatch):
 def test_broken_package_none_when_ok(monkeypatch):
     pytest.importorskip("faster_whisper")
     assert whisper_import.broken_package() is None
+
+
+def test_model_load_missing_submodule_names_package(monkeypatch):
+    """2026-12-07 實際遇到：建立模型時 No module named 'huggingface_hub._revision'。"""
+    err = ModuleNotFoundError("No module named 'huggingface_hub._revision'", name="huggingface_hub._revision")
+
+    class Boom:
+        def __init__(self, *a, **k):
+            raise err
+
+    monkeypatch.setattr(transcribe, "_model", None)
+    monkeypatch.setattr(whisper_import, "whisper_model_class", lambda: Boom)
+    with pytest.raises(media.MediaError) as info:
+        transcribe._load_model()
+    msg = str(info.value)
+    assert "huggingface-hub 少了檔案或裝壞了" in msg
+    assert "--force-reinstall --no-deps huggingface-hub" in msg
+
+
+def test_explain_load_failure_ignores_other_errors():
+    assert whisper_import.explain_load_failure(RuntimeError("CUDA driver")) is None
+
+
+def test_broken_package_reports_missing_file_in_download_path(monkeypatch):
+    pytest.importorskip("faster_whisper")
+    import faster_whisper.utils as fw_utils
+
+    def boom(*a, **k):
+        raise ModuleNotFoundError("No module named 'huggingface_hub._revision'", name="huggingface_hub._revision")
+
+    monkeypatch.setattr(fw_utils, "download_model", boom)
+    assert whisper_import.broken_package() == "huggingface-hub"

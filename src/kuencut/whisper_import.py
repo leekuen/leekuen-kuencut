@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import importlib
 import logging
+import os
 import sys
 
+MODEL_NAME = os.environ.get("KUENCUT_WHISPER_MODEL", "large-v3-turbo")
 INSTALL_CMD = "python -m pip install --user faster-whisper opencc"
 
 # faster-whisper 載入時會用到的元件（import 名 → pip 名），失敗時逐一試出是哪一個壞了
@@ -27,6 +29,15 @@ DEPENDENCIES = (
 
 class WhisperUnavailable(Exception):
     """轉逐字稿的工具打不開；訊息是給使用者看的白話。"""
+
+
+PIP_NAMES = dict(DEPENDENCIES)
+
+
+def pip_name(module: str | None) -> str:
+    """模組名（可帶子模組，例 huggingface_hub._revision）→ 要重裝的 pip 名。"""
+    top = (module or "faster_whisper").split(".")[0]
+    return PIP_NAMES.get(top, top.replace("_", "-"))
 
 
 def _one_line(exc: BaseException) -> str:
@@ -58,6 +69,21 @@ def explain(exc: BaseException) -> str:
             f"裝好後把 kuencut 關掉重開。（kuencut 用的 Python：{sys.executable}）")
 
 
+def explain_load_failure(exc: BaseException) -> str | None:
+    """建立模型時出的錯若是元件少了檔案（ImportError），翻成白話；其他錯回 None（照原本處理）。
+
+    例：huggingface_hub 裝到一半，下載模型時才發現少了 huggingface_hub._revision（2026-12-07 實際遇到）。
+    """
+    if not isinstance(exc, ImportError):
+        return None
+    name = pip_name(getattr(exc, "name", None))
+    message = (f"轉逐字稿的工具裡，元件 {name} 少了檔案或裝壞了（{_one_line(exc)}）。"
+               f"請在 PowerShell 執行：python -m pip install --user --force-reinstall --no-deps {name}，"
+               f"裝好後把 kuencut 關掉重開。（kuencut 用的 Python：{sys.executable}）")
+    logging.error("轉逐字稿的模型載入失敗（python=%s）：%s", sys.executable, message, exc_info=exc)
+    return message
+
+
 def whisper_model_class():
     """回傳 faster_whisper.WhisperModel；打不開就丟 WhisperUnavailable（白話），完整錯誤寫進 kuencut.log。"""
     try:
@@ -76,6 +102,15 @@ def broken_package() -> str | None:
     except Exception:  # noqa: BLE001
         broken = _find_broken()
         return broken[0] if broken else "faster-whisper"
+    # 載入得起來還不夠：下載／找模型時才會用到的檔案也要在（不連網，只看本機）
+    try:
+        from faster_whisper.utils import download_model
+
+        download_model(MODEL_NAME, local_files_only=True)
+    except ImportError as exc:
+        return pip_name(exc.name)
+    except Exception:  # noqa: BLE001 — 模型還沒下載過之類，不算元件壞掉
+        pass
     return None
 
 
