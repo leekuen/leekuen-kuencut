@@ -25,21 +25,13 @@ SCRIPT = [("大家好", "narration", "對鏡頭打招呼", ""), ("黑膠在轉",
           ("這台唱機", "photo", "唱機照片", ""), ("", "broll", "店門口外觀", "")]
 
 
-def pexels_video(vid, w, h):
-    return {"id": vid, "width": w, "height": h, "duration": 12, "url": f"https://www.pexels.com/video/{vid}/",
-            "image": f"https://images.pexels.com/videos/{vid}/thumb.jpg", "user": {"name": "Ann", "url": "https://www.pexels.com/@ann"},
-            "video_files": [
-                {"file_type": "video/mp4", "width": w * 4, "height": h * 4, "link": f"https://videos.pexels.com/{vid}/uhd.mp4"},
-                {"file_type": "video/mp4", "width": w, "height": h, "link": f"https://videos.pexels.com/{vid}/hd.mp4"},
-                {"file_type": "video/mp4", "width": w // 3, "height": h // 3, "link": f"https://videos.pexels.com/{vid}/sd.mp4"},
-            ]}
-
-
-def pexels_photo(pid, w, h):
-    return {"id": pid, "width": w, "height": h, "url": f"https://www.pexels.com/photo/{pid}/", "photographer": "Bo",
-            "photographer_url": "https://www.pexels.com/@bo",
-            "src": {"large2x": f"https://images.pexels.com/photos/{pid}/a.jpeg?h=1880", "large": f"https://images.pexels.com/photos/{pid}/l.jpeg",
-                    "medium": f"https://images.pexels.com/photos/{pid}/m.jpeg"}}
+def coverr_video(vid, w, h, *, premium=False):
+    return {"id": f"cv{vid}", "title": "Vinyl", "slug": f"vinyl-{vid}", "is_premium": premium, "is_vertical": h > w,
+            "max_width": w * 2, "max_height": h * 2, "duration": 11.6, "author": {"name": "Ann", "username": "ann"},
+            "thumbnail": f"https://storage.coverr.co/t/cv{vid}", "poster": f"https://storage.coverr.co/p/cv{vid}",
+            "urls": {"mp4": f"https://storage.coverr.co/videos/cv{vid}?token=t",
+                     "mp4_preview": f"https://storage.coverr.co/videos/cv{vid}/preview?token=t",
+                     "mp4_download": f"https://storage.coverr.co/videos/cv{vid}/download?token=t&filename=Vinyl"}}
 
 
 def pixabay_video(vid, w, h):
@@ -66,21 +58,20 @@ class FakeWeb:
     def __call__(self, url, headers):
         u = urllib.parse.urlsplit(url)
         q = dict(urllib.parse.parse_qsl(u.query))
-        provider = "pexels" if "pexels" in u.hostname else "pixabay"
+        provider = "coverr" if "coverr" in u.hostname else "pixabay"
         self.calls.append((provider, u.path, q, headers))
         err = self.fail.get(provider)
         if err == "network":
             raise urllib.error.URLError("no route")
         if isinstance(err, int):
             raise urllib.error.HTTPError(url, err, "x", {}, io.BytesIO(b""))
-        page = int(q.get("page", 1))
+        page = int(q.get("page", 1)) + (1 if provider == "coverr" else 0)  # Coverr 頁數從 0 算
         if page > self.empty_after_page:
             return json.dumps({"videos": [], "photos": [], "hits": []}).encode()
         base = page * 100
-        if provider == "pexels" and u.path.startswith("/videos"):
-            data = {"videos": [pexels_video(base + 1, 1920, 1080), pexels_video(base + 2, 1080, 1920)]}
-        elif provider == "pexels":
-            data = {"photos": [pexels_photo(base + 3, 1200, 1800)]}
+        if provider == "coverr":
+            data = {"page": page - 1, "hits": [coverr_video(base + 1, 1920, 1080), coverr_video(base + 2, 1080, 1920),
+                                              coverr_video(base + 3, 1080, 1920, premium=True)]}
         elif u.path.startswith("/api/videos"):
             data = {"hits": [pixabay_video(base + 4, 1080, 1920), pixabay_video(base + 5, 1920, 1080)]}
         else:
@@ -125,16 +116,16 @@ def proj(tmp_path, monkeypatch):
 
 def test_keys_live_in_app_home_not_project(proj):
     home, folder = proj
-    assert stock.keys_status(home)["pexels"]["set"] is False
-    stock.save_keys(home, {"pexels": "  abcd1234wxyz  "})
-    assert stock.load_keys(home) == {"pexels": "abcd1234wxyz"}
+    assert stock.keys_status(home)["coverr"]["set"] is False
+    stock.save_keys(home, {"coverr": "  abcd1234wxyz  "})
+    assert stock.load_keys(home) == {"coverr": "abcd1234wxyz"}
     st = stock.keys_status(home)
-    assert st["pexels"] == {"set": True, "hint": "…wxyz", "label": "Pexels", "signup": "https://www.pexels.com/api/"}
+    assert st["coverr"] == {"set": True, "hint": "…wxyz", "label": "Coverr", "signup": "https://coverr.co/developers"}
     assert "abcd1234wxyz" not in json.dumps(st)  # 整把金鑰不送回畫面
     assert (home / stock.KEYS_FILE).exists() and not list(folder.glob("*keys*"))
     stock.save_keys(home, {"pixabay": "p1"})
-    assert stock.load_keys(home) == {"pexels": "abcd1234wxyz", "pixabay": "p1"}  # 沒送的那家不動
-    stock.save_keys(home, {"pexels": ""})
+    assert stock.load_keys(home) == {"coverr": "abcd1234wxyz", "pixabay": "p1"}  # 沒送的那家不動
+    stock.save_keys(home, {"coverr": ""})
     assert stock.load_keys(home) == {"pixabay": "p1"}
     with pytest.raises(stock.StockError, match="空白"):
         stock.save_keys(home, {"pixabay": "a b"})
@@ -144,29 +135,41 @@ def test_keys_live_in_app_home_not_project(proj):
 
 
 def test_search_both_sites_portrait_first(web):
-    cands, notes = stock.search("vinyl record", "broll", 1, {"pexels": "k1", "pixabay": "k2"})
+    cands, notes = stock.search("vinyl record", "broll", 1, {"coverr": "k1", "pixabay": "k2"})
     assert notes == []
     assert 3 <= len(cands) <= 5
-    assert {c["provider_label"] for c in cands} == {"Pexels", "Pixabay"}
+    assert {c["provider_label"] for c in cands} == {"Coverr", "Pixabay"}
     assert [c["portrait"] for c in cands[:2]] == [True, True]  # 直式優先
     assert [c["kind"] for c in cands[:2]] == ["video", "video"]  # B-roll 列：直式影片最前面
     ports = [c["portrait"] for c in cands]
     assert ports == sorted(ports, reverse=True)  # 直式全部排在橫式前面
-    pex = next(c for c in cands if c["id"] == "pexels-video-102")
-    assert pex["download"].endswith("/hd.mp4")  # 不抓 4K
-    assert pex["preview"].endswith("/sd.mp4") and pex["thumb"] and pex["author"] == "Ann" and pex["duration"] == 12
-    assert ("pexels", "/videos/search") in [(c[0], c[1]) for c in web.calls]
-    pex_call = next(c for c in web.calls if c[0] == "pexels")
-    assert pex_call[3] == {"Authorization": "k1"} and pex_call[2]["orientation"] == "portrait"
+    assert "coverr-video-cv103" not in [c["id"] for c in cands]  # 付費片（免費金鑰會有浮水印）不給
+    cv = next(c for c in cands if c["id"] == "coverr-video-cv102")
+    assert cv["download"].startswith("https://storage.coverr.co/") and "/download" in cv["download"]  # 用下載網址＝回報下載
+    assert "/preview" in cv["preview"] and cv["thumb"] and cv["author"] == "Ann" and cv["duration"] == 11.6
+    assert cv["author_url"] == "https://coverr.co/@ann" and cv["page_url"] == "https://coverr.co/videos/vinyl-102"
+    cv_call = next(c for c in web.calls if c[0] == "coverr")
+    assert cv_call[1] == "/videos" and cv_call[3] == {"x-api-key": "k1"}
+    assert cv_call[2]["page"] == "0" and cv_call[2]["urls"] == "true" and cv_call[2]["filter"] == "is_premium:false"
     pix_call = next(c for c in web.calls if c[0] == "pixabay")
     assert pix_call[2]["key"] == "k2"
 
 
+def test_coverr_more_asks_next_page(web):
+    stock.search("vinyl", "broll", 2, {"coverr": "k1"})
+    assert web.calls[-1][2]["page"] == "1"
+
+
 def test_photo_row_gets_photos_first_and_tops_up_with_video(web):
-    cands, _ = stock.search("turntable", "photo", 1, {"pexels": "k1", "pixabay": "k2"})
-    assert [c["kind"] for c in cands[:2]] == ["photo", "photo"]
-    assert len(cands) >= 3  # 照片只有 2 張，補影片到 3 個以上
+    cands, _ = stock.search("turntable", "photo", 1, {"coverr": "k1", "pixabay": "k2"})
+    assert cands[0]["kind"] == "photo"
+    assert len(cands) >= 3  # 照片只有 1 張，補影片到 3 個以上
     assert next(c for c in cands if c["provider"] == "pixabay" and c["kind"] == "photo")["download"].endswith(".png")
+
+
+def test_coverr_only_photo_row_tops_up_with_video(web):
+    cands, _ = stock.search("turntable", "photo", 1, {"coverr": "k1"})
+    assert cands and {c["kind"] for c in cands} == {"video"}  # Coverr 沒有照片，直接給影片
 
 
 def test_one_site_is_enough(web):
@@ -177,10 +180,10 @@ def test_one_site_is_enough(web):
 
 @pytest.mark.parametrize(("fail", "words"), [(401, "金鑰不對"), (429, "找太多次"), ("network", "連上網路"), (500, "暫時有問題")])
 def test_one_site_failing_is_explained_and_other_still_works(web, fail, words):
-    web.fail["pexels"] = fail
-    cands, notes = stock.search("vinyl", "broll", 1, {"pexels": "bad", "pixabay": "k2"})
+    web.fail["coverr"] = fail
+    cands, notes = stock.search("vinyl", "broll", 1, {"coverr": "bad", "pixabay": "k2"})
     assert cands and all(c["provider"] == "pixabay" for c in cands)
-    assert len(notes) == 1 and "Pexels" in notes[0] and words in notes[0]
+    assert len(notes) == 1 and "Coverr" in notes[0] and words in notes[0]
 
 
 def test_pixabay_bad_key_is_400(web):
@@ -190,10 +193,10 @@ def test_pixabay_bad_key_is_400(web):
 
 
 def test_offline_everywhere_says_so(web):
-    web.fail = {"pexels": "network", "pixabay": "network"}
+    web.fail = {"coverr": "network", "pixabay": "network"}
     with pytest.raises(stock.StockError) as exc:
-        stock.search("vinyl", "broll", 1, {"pexels": "k1", "pixabay": "k2"})
-    assert "連不上 Pexels" in str(exc.value) and "連不上 Pixabay" in str(exc.value)
+        stock.search("vinyl", "broll", 1, {"coverr": "k1", "pixabay": "k2"})
+    assert "連不上 Coverr" in str(exc.value) and "連不上 Pixabay" in str(exc.value)
 
 
 def test_no_keys_explains_where_to_get_them(proj, web, asked):
@@ -208,7 +211,7 @@ def test_no_keys_explains_where_to_get_them(proj, web, asked):
 
 def test_find_all_missing_rows_asks_claude_once(proj, web, asked):
     home, folder = proj
-    stock.save_keys(home, {"pexels": "k1", "pixabay": "k2"})
+    stock.save_keys(home, {"coverr": "k1", "pixabay": "k2"})
     res = stock.find(folder, None, home=home)
     assert sorted(res["rows"]) == ["2", "3", "4"]  # 只找缺 B-roll／照片的列，口播列不找
     assert asked == [[2, 3, 4]]  # 一次問完
@@ -230,7 +233,7 @@ def test_find_all_missing_rows_asks_claude_once(proj, web, asked):
 
 def test_more_past_the_end_wraps_to_first_batch(proj, web, asked):
     home, folder = proj
-    stock.save_keys(home, {"pexels": "k1"})
+    stock.save_keys(home, {"coverr": "k1"})
     stock.find(folder, [2], home=home)
     web.empty_after_page = 1
     res = stock.find(folder, [2], more=True, home=home)
@@ -240,9 +243,9 @@ def test_more_past_the_end_wraps_to_first_batch(proj, web, asked):
 
 def test_failed_row_keeps_previous_candidates(proj, web, asked):
     home, folder = proj
-    stock.save_keys(home, {"pexels": "k1"})
+    stock.save_keys(home, {"coverr": "k1"})
     first = stock.find(folder, [2], home=home)["rows"]["2"]["candidates"]
-    web.fail["pexels"] = "network"
+    web.fail["coverr"] = "network"
     res = stock.find(folder, [2], more=True, home=home)
     assert res["errors"] and "連不上" in res["errors"][0]
     assert res["rows"]["2"]["candidates"] == first and "連不上" in res["rows"]["2"]["error"]
@@ -250,7 +253,7 @@ def test_failed_row_keeps_previous_candidates(proj, web, asked):
 
 def test_find_rejects_unknown_row(proj, web, asked):
     home, folder = proj
-    stock.save_keys(home, {"pexels": "k1"})
+    stock.save_keys(home, {"coverr": "k1"})
     with pytest.raises(stock.StockError, match="第 9 列"):
         stock.find(folder, [9], home=home)
 
@@ -271,7 +274,7 @@ def downloads(tmp_path, monkeypatch):
 
     def fake_download(url, dest):
         got.append(url)
-        shutil.copy(src / ("v.mp4" if url.endswith(".mp4") else "p.png"), dest)
+        shutil.copy(src / ("v.mp4" if ".mp4" in Path(dest).name else "p.png"), dest)
 
     monkeypatch.setattr(stock, "DOWNLOAD", fake_download)
     return got
@@ -301,7 +304,7 @@ def narrated(proj, tmp_path, monkeypatch):
 @needs_ffmpeg
 def test_pick_puts_it_in_the_row_and_cut_uses_it(narrated, web, asked, downloads):
     home, folder = narrated
-    stock.save_keys(home, {"pexels": "k1", "pixabay": "k2"})
+    stock.save_keys(home, {"coverr": "k1", "pixabay": "k2"})
     found = stock.find(folder, None, home=home)["rows"]
     before = {r["row"]: r["status"] for r in footage.state(folder)["rows"]}
     assert before[2] == "missing"
@@ -355,7 +358,7 @@ def test_pick_puts_it_in_the_row_and_cut_uses_it(narrated, web, asked, downloads
 @needs_ffmpeg
 def test_resolve_timeline_points_at_stock_files(narrated, web, asked, downloads):
     home, folder = narrated
-    stock.save_keys(home, {"pexels": "k1"})
+    stock.save_keys(home, {"coverr": "k1"})
     found = stock.find(folder, [2], home=home)["rows"]
     stock.pick(folder, 2, found["2"]["candidates"][0]["id"])
     cutting.build(folder, home=home, render_preview=False)
@@ -369,7 +372,7 @@ def test_resolve_timeline_points_at_stock_files(narrated, web, asked, downloads)
 
 def test_pick_refuses_non_stock_site_url(proj, web, asked, monkeypatch):
     home, folder = proj
-    stock.save_keys(home, {"pexels": "k1"})
+    stock.save_keys(home, {"coverr": "k1"})
     stock.find(folder, [2], home=home)
     data = stock.load(folder)
     cand = data["rows"]["2"]["candidates"][0]
@@ -382,7 +385,7 @@ def test_pick_refuses_non_stock_site_url(proj, web, asked, monkeypatch):
 
 def test_pick_offline_explains_and_leaves_nothing(proj, web, asked, monkeypatch):
     home, folder = proj
-    stock.save_keys(home, {"pexels": "k1"})
+    stock.save_keys(home, {"coverr": "k1"})
     cand = stock.find(folder, [2], home=home)["rows"]["2"]["candidates"][0]
 
     def offline(url, dest):
@@ -399,7 +402,7 @@ def test_pick_offline_explains_and_leaves_nothing(proj, web, asked, monkeypatch)
 def test_pick_unknown_candidate(proj):
     home, folder = proj
     with pytest.raises(stock.StockError, match="找不到這個候選"):
-        stock.pick(folder, 2, "pexels-video-1")
+        stock.pick(folder, 2, "coverr-video-cv1")
 
 
 # ── 畫面呼叫的功能 ──
@@ -438,15 +441,15 @@ def test_api_keys_find_and_errors(svc, web, asked):
     app, base, home, folder = svc
     t = app.token
     code, st = _call(base, "/api/stock?path=" + urllib.parse.quote(str(folder)), t)
-    assert code == 200 and st["keys"]["pexels"]["set"] is False and st["rows"] == {} and st["job"] is None
+    assert code == 200 and st["keys"]["coverr"]["set"] is False and st["rows"] == {} and st["job"] is None
 
     # 沒填金鑰：白話說明，不會卡住
     code, data = _call(base, "/api/stock/find", t, {"path": str(folder)})
     j = _wait(base, t, data["job"]["id"])
     assert j["state"] == "error" and "素材站金鑰" in j["error"]
 
-    code, data = _call(base, "/api/stock/keys", t, {"keys": {"pexels": "secret-key-9876", "evil": "x"}})
-    assert code == 200 and data["keys"]["pexels"] == {**data["keys"]["pexels"], "set": True, "hint": "…9876"}
+    code, data = _call(base, "/api/stock/keys", t, {"keys": {"coverr": "secret-key-9876", "evil": "x"}})
+    assert code == 200 and data["keys"]["coverr"] == {**data["keys"]["coverr"], "set": True, "hint": "…9876"}
     assert "secret-key-9876" not in json.dumps(data)
 
     code, data = _call(base, "/api/stock/find", t, {"path": str(folder), "rows": [2]})
@@ -457,7 +460,7 @@ def test_api_keys_find_and_errors(svc, web, asked):
     assert st["rows"]["2"]["query"] == "vinyl record spinning close up" and st["job"]["kind"] == "stock-find"
 
     # 金鑰錯：那一列記下白話錯誤
-    web.fail["pexels"] = 401
+    web.fail["coverr"] = 401
     data = _call(base, "/api/stock/find", t, {"path": str(folder), "rows": [2], "query": "vinyl"})[1]
     j = _wait(base, t, data["job"]["id"])
     assert j["state"] == "done" and "金鑰不對" in j["result"]["rows"]["2"]["error"]
@@ -469,7 +472,7 @@ def test_api_keys_find_and_errors(svc, web, asked):
 
 def test_api_claude_problem_is_explained(svc, web, monkeypatch):
     app, base, home, folder = svc
-    stock.save_keys(home, {"pexels": "k"})
+    stock.save_keys(home, {"coverr": "k"})
 
     def broken(title, rows, runner=None):
         raise claude_cli.ClaudeError(claude_cli.Status(claude_cli.NOT_LOGGED_IN, "Claude Code 還沒登入，或登入已過期"))
@@ -483,7 +486,7 @@ def test_api_claude_problem_is_explained(svc, web, monkeypatch):
 @needs_ffmpeg
 def test_api_pick(svc, web, asked, downloads):
     app, base, home, folder = svc
-    stock.save_keys(home, {"pexels": "k"})
+    stock.save_keys(home, {"coverr": "k"})
     cand = stock.find(folder, [2], home=home)["rows"]["2"]["candidates"][0]
     data = _call(base, "/api/stock/pick", app.token, {"path": str(folder), "row": 2, "candidate": cand["id"]})[1]
     j = _wait(base, app.token, data["job"]["id"])
@@ -491,4 +494,32 @@ def test_api_pick(svc, web, asked, downloads):
     fs = _call(base, "/api/footage?path=" + urllib.parse.quote(str(folder)), app.token)[1]
     row2 = next(r for r in fs["rows"] if r["row"] == 2)
     item = next(i for i in fs["items"] if i["id"] == row2["assigned"][0])
-    assert item["stock"]["provider_label"] == "Pexels" and "download_url" not in item["stock"]
+    assert item["stock"]["provider_label"] == "Coverr" and "download_url" not in item["stock"]
+
+
+# ── LK-15：拿掉 Pexels ──
+
+
+def test_old_pexels_key_is_ignored_and_dropped_on_next_save(proj):
+    home, _ = proj
+    (home / stock.KEYS_FILE).write_text(json.dumps({"pexels": "old", "pixabay": "p1"}), encoding="utf-8")
+    assert stock.load_keys(home) == {"pixabay": "p1"}
+    assert set(stock.keys_status(home)) == {"pixabay", "coverr"}
+    stock.save_keys(home, {"coverr": "c1"})
+    assert json.loads((home / stock.KEYS_FILE).read_text(encoding="utf-8")) == {"pixabay": "p1", "coverr": "c1"}
+
+
+def test_old_pexels_candidates_are_hidden_and_cannot_be_picked(proj, web, asked, monkeypatch):
+    home, folder = proj
+    stock.save_keys(home, {"pixabay": "k2"})
+    stock.find(folder, [2], home=home)
+    data = stock.load(folder)
+    old = {**data["rows"]["2"]["candidates"][0], "id": "pexels-video-9", "provider": "pexels", "provider_label": "Pexels",
+           "download": "https://videos.pexels.com/9/hd.mp4"}
+    data["rows"]["2"]["candidates"].insert(0, old)
+    (folder / stock.FILE).write_text(json.dumps(data), encoding="utf-8")
+    shown = stock.state(folder, home)["rows"]["2"]["candidates"]
+    assert shown and all(c["provider"] != "pexels" for c in shown)
+    monkeypatch.setattr(stock, "DOWNLOAD", lambda url, dest: pytest.fail("不該下載"))
+    with pytest.raises(stock.StockError, match="找不到這個候選"):
+        stock.pick(folder, 2, "pexels-video-9")

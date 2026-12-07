@@ -365,21 +365,21 @@
   <dialog id="dlg-stock-keys" aria-labelledby="dlg-stock-keys-title">
     <form id="form-stock-keys" method="dialog">
       <h2 id="dlg-stock-keys-title">素材站金鑰</h2>
-      <p>Pexels 和 Pixabay 的影片、照片都免費、可商用。填其中一家的免費金鑰就能用，兩家都填候選比較多。</p>
+      <p>Pixabay 有影片和照片、Coverr 只有影片，都免費、可商用。填其中一家的免費金鑰就能用，兩家都填候選比較多。</p>
       <ol class="stock-steps">
-        <li>打開 <a href="https://www.pexels.com/api/" target="_blank" rel="noopener noreferrer">Pexels 金鑰頁</a>，註冊後複製「Your API Key」那一串。</li>
         <li>打開 <a href="https://pixabay.com/api/docs/" target="_blank" rel="noopener noreferrer">Pixabay 說明頁</a>，登入後往下找到「key」後面那一串，複製。</li>
+        <li>打開 <a href="https://coverr.co/developers" target="_blank" rel="noopener noreferrer">Coverr 開發者頁</a>，登入後建立一個 App，複製它的 API Key。</li>
         <li>貼到下面，按「儲存」。</li>
       </ol>
-      <label for="stock-key-pexels">Pexels 金鑰</label>
-      <div class="field-row">
-        <input id="stock-key-pexels" type="password" autocomplete="off" spellcheck="false">
-        <button type="button" class="btn btn-text btn-small" id="btn-clear-pexels" hidden>清掉</button>
-      </div>
       <label for="stock-key-pixabay">Pixabay 金鑰</label>
       <div class="field-row">
         <input id="stock-key-pixabay" type="password" autocomplete="off" spellcheck="false">
         <button type="button" class="btn btn-text btn-small" id="btn-clear-pixabay" hidden>清掉</button>
+      </div>
+      <label for="stock-key-coverr">Coverr 金鑰</label>
+      <div class="field-row">
+        <input id="stock-key-coverr" type="password" autocomplete="off" spellcheck="false">
+        <button type="button" class="btn btn-text btn-small" id="btn-clear-coverr" hidden>清掉</button>
       </div>
       <p class="muted small">金鑰只存在這台電腦，不會放進專案資料夾。</p>
       <p id="stock-keys-error" class="alert" hidden></p>
