@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from kuencut import jsonfile, media
+from kuencut import jsonfile, media, whisper_import
 
 MODEL_NAME = os.environ.get("KUENCUT_WHISPER_MODEL", "large-v3-turbo")
 ZH_PROMPT = "以下是繁體中文的內容。"
@@ -69,9 +69,9 @@ def _load_model(device: str | None = None):
             return _model
         _register_nvidia_dlls()
         try:
-            from faster_whisper import WhisperModel
-        except ImportError:
-            raise media.MediaError("少了轉逐字稿的工具，請先執行：python -m pip install faster-whisper opencc") from None
+            WhisperModel = whisper_import.whisper_model_class()
+        except whisper_import.WhisperUnavailable as exc:
+            raise media.MediaError(str(exc)) from None
         tries = [device] if device else ["cuda", "cpu"]
         last: Exception | None = None
         for dev in tries:
@@ -80,6 +80,9 @@ def _load_model(device: str | None = None):
                 _model.kuencut_device = dev
                 return _model
             except Exception as exc:  # noqa: BLE001  沒有顯卡驅動等
+                friendly = whisper_import.explain_load_failure(exc)
+                if friendly:  # 元件少了檔案：換處理器也一樣，直接講要重裝哪個（LK-12）
+                    raise media.MediaError(friendly) from None
                 last = exc
         raise media.MediaError(f"轉逐字稿的模型載入失敗：{last}")
 

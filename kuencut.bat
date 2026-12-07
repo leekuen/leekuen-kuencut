@@ -22,7 +22,30 @@ if errorlevel 1 (
   )
 )
 
-rem 字幕逐字對時用的第二個模型；裝不起來也能用，只是字幕時間比較不準
+rem LK-12: a package can exist but fail to load (broken DLL, missing files). Actually import it;
+rem round 1 lets pip fill in missing dependencies, later rounds reinstall the broken one at its version. Max 5 rounds.
+rem Keep rem lines ASCII: cmd misreads long UTF-8 comments after chcp 65001 and runs half a line.
+set "TRIES=0"
+:check_whisper
+set "BROKEN="
+for /f "delims=" %%p in ('python -m kuencut.whisper_import 2^>nul') do set "BROKEN=%%p"
+if not defined BROKEN goto whisper_ok
+set /a TRIES+=1
+if %TRIES% GTR 5 goto whisper_fail
+echo 元件 %BROKEN% 打不開，正在修復（第 %TRIES% 輪）……
+if %TRIES%==1 (
+  python -m pip install --user "faster-whisper>=1.0" opencc
+) else (
+  python -m pip install --user --force-reinstall --no-deps "%BROKEN%"
+)
+goto check_whisper
+:whisper_fail
+echo 修了 5 輪，元件 %BROKEN% 還是打不開。請把這個視窗截圖傳給協助你的人。
+pause
+exit /b 1
+:whisper_ok
+
+rem second model for word-level subtitle timing; optional, subtitles are just less precise without it
 python -c "import importlib.util,sys; sys.exit(importlib.util.find_spec('sherpa_onnx') is None)" >nul 2>nul
 if errorlevel 1 python -m pip install --user sherpa-onnx >nul 2>nul
 
