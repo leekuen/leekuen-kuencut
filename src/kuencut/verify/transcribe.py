@@ -17,6 +17,8 @@ from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from kuencut import whisper_import
+
 
 @dataclass
 class Word:
@@ -61,12 +63,9 @@ def _load_model():
             return _model
         _register_nvidia_dlls()
         try:
-            from faster_whisper import WhisperModel
-        except ImportError:
-            raise TranscribeError(
-                "少了轉逐字稿的元件。請在 PowerShell 執行 "
-                "python -m pip install --user faster-whisper opencc-python-reimplemented 後再試。"
-            ) from None
+            WhisperModel = whisper_import.whisper_model_class()
+        except whisper_import.WhisperUnavailable as exc:
+            raise TranscribeError(str(exc)) from None
         name = os.environ.get("KUENCUT_WHISPER_MODEL", "large-v3-turbo")
         last: Exception | None = None
         for device, compute in (("cuda", "float16"), ("cpu", "int8")):
