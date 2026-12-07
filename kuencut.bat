@@ -22,8 +22,9 @@ if errorlevel 1 (
   )
 )
 
-rem 元件「在」不代表「打得開」（例：numpy 的 DLL 壞掉、相依元件缺了）：實際載入一次轉逐字稿的工具（LK-12）
-rem 壞了先讓 pip 照 faster-whisper 的需求補齊缺的元件（已經裝好的不升級），還是壞的再照原版本重裝那一個；最多試 5 輪
+rem LK-12: a package can exist but fail to load (broken DLL, missing files). Actually import it;
+rem round 1 lets pip fill in missing dependencies, later rounds reinstall the broken one at its version. Max 5 rounds.
+rem Keep rem lines ASCII: cmd misreads long UTF-8 comments after chcp 65001 and runs half a line.
 set "TRIES=0"
 :check_whisper
 set "BROKEN="
@@ -44,7 +45,7 @@ pause
 exit /b 1
 :whisper_ok
 
-rem 字幕逐字對時用的第二個模型；裝不起來也能用，只是字幕時間比較不準
+rem second model for word-level subtitle timing; optional, subtitles are just less precise without it
 python -c "import importlib.util,sys; sys.exit(importlib.util.find_spec('sherpa_onnx') is None)" >nul 2>nul
 if errorlevel 1 python -m pip install --user sherpa-onnx >nul 2>nul
 
